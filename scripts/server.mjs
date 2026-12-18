@@ -8,6 +8,7 @@ const local = process.argv.includes("--local");
 const files = new Map([
   ["index.html","text/html"], ["sitemap.xml","application/xml"], ["robots.txt","text/plain"],
   ["jersey10-OFL.txt","text/plain"], ["vt323-OFL.txt","text/plain"],
+  ["favicon.ico","image/x-icon"], ["apple-touch-icon.png","image/png"],
 ].map(([name, type]) => ["/" + name, {type, bytes: readFileSync(new URL("../dist/" + name, import.meta.url))}]));
 
 const server = createServer((req, res) => {
@@ -20,7 +21,7 @@ const server = createServer((req, res) => {
   }
   const file = files.get(path === "/" ? "/index.html" : path);
   if (file) {
-    res.writeHead(200, { "Content-Type": file.type + "; charset=utf-8" }).end(file.bytes);
+    res.writeHead(200, { "Content-Type": file.type.startsWith("image/") ? file.type : file.type + "; charset=utf-8" }).end(file.bytes);
     return;
   }
   res.writeHead(404, { "Cache-Control": "no-store", "Content-Type": "application/json" }).end("{}");
