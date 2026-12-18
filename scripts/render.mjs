@@ -139,6 +139,8 @@ export function render() {
   <title>${name}, ${title}</title>
   <meta name="description" content="${summary}">
   <link rel="canonical" href="${url}">
+  <link rel="icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta property="og:title" content="${name}, ${title}">
   <meta property="og:description" content="${summary}">
   <meta property="og:url" content="${url}">
