@@ -1,27 +1,45 @@
-# devjravolio.com
+# Julio Avolio | Star atlas
 
-Personal site for Julio Cesar Avolio. The page is a gothic valley drawn in ink: a
-Three.js scene behind the content, with a camera that travels from the castle to the gate
-as you scroll. Each stop is one job or project.
+[Open the standalone page](design/previews/star-atlas.html) or open **Star atlas** in [the Pen project](design/portfolio.pen). Both work locally. [Desktop](design/previews/atlas-1440.png) and [phone](design/previews/atlas-390.png) captures show the running page.
 
-```bash
+The illustrations loop automatically and follow your device’s reduced motion setting. Move the mouse over GitHub, LinkedIn or Email me to tilt the artwork. Click the portrait or speech bubble to cycle through four photos and get a new message. You can also focus it and press Enter or Space. Open a folder in Experience for project details. Hover over the footer illustrations for the terminal, a fresh d20 roll and Rio’s mountains. Hover over a link or focus it with the keyboard to change the frog’s monitor.
+
+The pointer turns into a wand over links and buttons. A mouse press and release play the two halves of a recorded click. Tapping or using the keyboard plays the whole click. The speaker in the top right remembers your mute setting in this browser.
+
+## Development
+
+Use Node 22.18+ and pnpm.
+
+```sh
 pnpm install
 pnpm dev
 ```
 
-| | |
-|---|---|
-| `pnpm dev` | dev server |
-| `pnpm build` | production build |
-| `pnpm lint` / `pnpm typecheck` | verification |
+Open [localhost on port 3000](http://127.0.0.1:3000). Restart `pnpm dev` after edits. The static output in `dist/` also opens directly from disk.
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): stack, scene pipeline, scroll model, gotchas
-- [DESIGN.md](DESIGN.md): palette, type, layout, motion
-- [PRODUCT.md](PRODUCT.md): audience, voice, the fiction and its limits
+## What I’ve been doing lately
 
-Type is [Grenze and Grenze Gotisch](https://github.com/Omnibus-Type/Grenze) by Omnibus-Type,
-SIL OFL, loaded through `next/font`.
+The [live section](http://127.0.0.1:3000/#lately) runs with the Node server. Each message window opens the original post on X, where you can play attached videos. The downloaded HTML includes three dated cards, Julio’s display picture and saved media previews. The radio stays offline and opening the page from disk makes no requests.
 
-Some scene models are baked from CC0 packs by [Kay Lousberg](https://kaylousberg.com)
-(KayKit Medieval Hexagon Pack, KayKit Halloween Bits) and [Kenney](https://kenney.nl)
-(Graveyard Kit, Fantasy Town Kit). See ARCHITECTURE.md for the bake step.
+* **X** · `pnpm refresh:posts` updates the three posts in [the snapshot](src/data/posts.json) from [Julio’s public profile](https://x.com/jravolio_dev). Rebuild to include them in the standalone page. The live server checks for new posts on demand every 30 minutes. Use the local `firecrawl-local` installation or set `X_BEARER_TOKEN` for the [official user timeline](https://docs.x.com/x-api/users/get-posts). If neither works the page keeps its snapshot.
+* **Spotify** · In the [Spotify developer dashboard](https://developer.spotify.com/dashboard) add `http://127.0.0.1:8888/callback` to the app’s Redirect URIs and save it. Set `SPOTIFY_CLIENT_ID` in the ignored `.env.local` file. Run `pnpm connect:spotify` on your Mac, approve access to the current track, then restart the server. The command stores the refresh token locally. No client secret is needed. Repeat this step if Spotify revokes or expires access. Without authorization, `pnpm dev` on macOS can read the Spotify desktop player while it is running.
+* **Hosting** · Build with `pnpm build` and run `pnpm start` from the project root. Supply `SPOTIFY_CLIENT_ID` and `SPOTIFY_REFRESH_TOKEN` privately to the host. Configure `HOST` and `PORT` if needed. The default binding is `127.0.0.1:3000`. Keep `.env.local` outside the web root and deployment archive.
+
+## GitHub deployment
+
+Vercel builds changes from [the portfolio repository](https://github.com/jravolio/portfolio). Pull requests get previews and merging to `master` publishes [devjravolio.com](https://devjravolio.com). [The deployment config](vercel.json) serves `dist/` alongside the two functions in `api/`. The standalone HTML works without either function.
+
+Set the two Spotify variables as sensitive production variables in the Vercel project. Without `X_BEARER_TOKEN`, Vercel keeps the embedded posts until you run `pnpm refresh:posts` locally and commit the snapshot and its media.
+
+## Verification
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+With Playwright for Python and Chrome installed, run `python3 tests/hero_browser.py` against the build. It checks the animated regions, motion preferences, keyboard order, touch controls and responsive layout.
+
+See [Architecture](ARCHITECTURE.md) for the artwork, data and build, and [the design notes](design/README.md) for the Pen handoff and original directions.

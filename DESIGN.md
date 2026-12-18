@@ -1,6 +1,30 @@
-# DESIGN.md
+# Star atlas
 
-Design system of record.
+The [homepage and interaction notes](design/README.md#star-atlas) document the approved
+scrolling page and side-by-side introduction. [The stylesheet](src/style.css) defines the
+current layout. Pen and the standalone page use the same illustrations.
+
+## Hierarchy
+
+Keep the flaming name above the portrait, chat and frog. Centre the three illustrated
+contact links. Give each employer a short introduction and an expandable work log.
+Follow the experience list with the radio, X messages and three personal links.
+
+Use Jersey 10 for headings, the chat and illustrated labels. The desktop section heading
+is 50px. Use VT323 at 24px with a 1.22 line height for the main copy. Body text is
+`#e3dfee` over the `#030310` sky. Paper `#fff3dc` carries headings, lilac `#ceb9ff`
+carries inline links and gold `#ffe330` marks illustrated destinations and role titles.
+Keep the main column within 940px. At 800px and below, stack the frog below the bio.
+
+## Interaction
+
+Start the lettering one character at a time. Keep sprite animation stepped. The system
+motion setting freezes loops while preserving links, messages, the d20 and monitor hints.
+The speaker toggles mechanical clicks and saves the choice locally. X cards stay still
+on hover. Keep career details and navigation available without the canvas.
+
+<details>
+<summary>Archived Nocturne design for the retired valley</summary>
 
 ## Concept
 
@@ -70,3 +94,5 @@ support).
 
 No gradient text, no glass blur, no identical card grids, no skill bars, no all-caps
 eyebrow labels, no middle-dot separators, no arrows appended to links, no em dashes in copy.
+
+</details>

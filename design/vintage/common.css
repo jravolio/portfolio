@@ -1,0 +1,34 @@
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--sky) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+canvas { mix-blend-mode: normal }
+.shift { margin-inline: 0; background: none; box-shadow: none; border: 0; padding: 0 }
+nav a { justify-content: center }
+.preview { font: 21px/1.1 VT323, monospace; text-align: left; text-shadow: none; letter-spacing: normal }
+.project { text-decoration-color: currentColor }
+.signature span::before, .signature span::after { pointer-events: none }
+.signature [data-cursor] { text-transform: none }
+@media (width > 800px) {
+  .shift:has(.preview:not([hidden])) figure {
+    background: var(--backing, #09051b);
+    box-shadow: 0 0 0 3px var(--backing, #09051b);
+  }
+  .shift:has(.preview:not([hidden])) figcaption { visibility: hidden }
+  .shift:has(.preview:not([hidden])) .studio { pointer-events: none }
+}
+@media (max-width: 800px) {
+  main { width: min(94vw, 520px) }
+  .shift { margin-top: 16px }
+  .intro { margin: 20px 16px 16px }
+  .signature span { min-height: 44px }
+  figure { margin-bottom: 12px }
+  .preview { font-size: 20px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none }
+}
