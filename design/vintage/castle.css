@@ -1,0 +1,78 @@
+body {
+  --sky: url("castle.png");
+  --lilac: #ffda72;
+  --gold: #fff3ae;
+  --backing: #100a20;
+  background: #0c0819;
+  color: #eee2f4;
+}
+main { width: min(79vw, 1040px, max(860px, 133svh)) }
+.shift {
+  margin: 3cqw 1% 0;
+  border: 6px ridge #8a769b;
+  outline: 2px solid #301f44;
+  box-shadow: inset 0 0 0 2px #bf9858, inset 0 0 0 5px #342138, 0 8px 0 #070311a6;
+  padding: 6px;
+}
+.shift::before, .shift::after {
+  content: "";
+  position: absolute;
+  inset: -10px -10px auto;
+  height: 48px;
+  pointer-events: none;
+  background: url("jewel.svg") top left / 48px 48px no-repeat;
+  z-index: 1;
+}
+.shift::after { inset: auto -10px -10px; transform: rotate(180deg) }
+.signature {
+  background: #251333;
+  border-bottom: 4px ridge #cb9861;
+  gap: 0;
+  padding: 0;
+}
+.signature [data-cursor] {
+  border: 0;
+  min-height: 6.2cqw;
+  background: url("signs/arcane.svg") center / 100% 100%;
+  color: #ffe599;
+  text-shadow: 1px 2px #300929;
+  font: bold small-caps clamp(16px, 2.15cqw, 24px) Georgia, serif;
+  -webkit-text-stroke: 0;
+  padding-inline: 12%;
+}
+.signature [data-cursor]::before, .signature [data-cursor]::after { width: 13% }
+.signature [data-cursor="rio"] { background-image: url("signs/rio.svg"); font-style: italic; text-shadow: 1px 1px 2px #1c072c, -1px -1px #35164b; -webkit-text-stroke: 3px #371539; color:#fff6c4 }
+.signature [data-cursor="rio"]::after { width: 6% }
+.intro { margin: 28px 8px 28px 28px; gap: 16px 28px }
+.photo { border: 5px ridge #b98c46; padding: 2px; background: #2e1222 }
+.note { font: clamp(17px, 1.94cqw, 21px)/1.44 Georgia, serif }
+h2 { color: #ffe2a0; text-shadow: 2px 2px #83243f; font: bold italic clamp(31px, 4.1cqw, 46px)/1.1 Georgia, serif }
+.bio + .bio { margin-top: 16px }
+nav a, nav a:first-child {
+  text-shadow: 1px 2px #170e1e;
+  color: #ffe2a0;
+  background: linear-gradient(#4b3b57,#291939);
+  border: 3px ridge #847097;
+}
+nav a:hover, nav a:focus-visible { background: #654029; border-color: #f7bd78; color: #fff9ee }
+figcaption { font: italic 18px Georgia, serif; color: #ddbbe4 }
+@media (800px < width <= 1080px) {
+  main { width: 89vw }
+  .intro { margin: 20px 0 20px 16px; gap: 12px }
+  nav a { font-size: 18px; padding: 0 2px; gap: 4px }
+}
+@media (width <= 800px) {
+  body { --sky: url("castle-phone.png") }
+  main { width: min(92vw,480px) }
+  .shift { margin: 16px 4px 0; padding: 3px; border-width: 4px }
+  .signature [data-cursor] { min-height: 40px; font-size: 19px }
+  .signature [data-cursor]::before, .signature [data-cursor]::after { width: 32px }
+  .signature [data-cursor="rio"]::after { width: 14px }
+  .intro { margin: 16px 12px; gap: 12px }
+  .note { font: 17px/1.36 Georgia, serif }
+  .bio + .bio {margin:0}
+  h2 { font-size: clamp(26px,8cqw,36px) }
+  nav a { font: 17px VT323,monospace }
+  figure { width: min(70%,275px) }
+  figcaption { font-size: 16px }
+}

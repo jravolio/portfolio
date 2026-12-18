@@ -1,0 +1,102 @@
+.signature {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background: #8177b6;
+}
+.signature span {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 7cqw;
+  padding: 8px 16%;
+  border: 2px solid;
+  border-color: #292048 #ccc6f6 #ccc6f6 #292048;
+  background: var(--ground) var(--wallpaper) center / 100% 100% no-repeat;
+  color: var(--ink);
+  text-shadow: 0 2px var(--shade), 0 3px var(--shade);
+  line-height: 1;
+}
+.signature span::before, .signature span::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  width: 15%;
+  aspect-ratio: 1;
+  background: center / contain no-repeat;
+  image-rendering: pixelated;
+}
+.signature span::before { left: 2%; background-image: var(--left, none) }
+.signature span::after { right: 2%; background-image: var(--right, none) }
+
+[data-cursor="terminal"] {
+  --wallpaper: url("signs/circuit.svg");
+  --left: url("signs/terminal.svg");
+  --right: url("signs/floppy.svg");
+  --ground: #032423;
+  --ink: #adff77;
+  --shade: #002a18;
+  font-size: clamp(20px, 2.65cqw, 28px);
+  text-transform: uppercase;
+}
+.signature [data-cursor="terminal"] {
+  text-shadow: 2px 2px var(--shade), 0 0 7px #00e965a6;
+}
+[data-cursor="d20"] {
+  --wallpaper: url("signs/arcane.svg");
+  --left: url("signs/grimoire.svg");
+  --right: var(--left);
+  --ground: #311146;
+  --ink: #ffdf71;
+  --shade: #9c2a32;
+  font: bold small-caps clamp(18px, 2.55cqw, 28px)/1 Georgia, serif;
+}
+[data-cursor="d20"]::after { transform: scaleX(-1); filter: hue-rotate(-48deg) }
+[data-cursor="rio"] {
+  --wallpaper: url("signs/rio.svg");
+  --right: url("signs/tram.svg");
+  --ground: #ae4b80;
+  --ink: #fff49a;
+  --shade: #401550;
+  font: italic 700 clamp(16px, 2.05cqw, 22px)/1 Pixelify, monospace;
+  letter-spacing: -.03em;
+}
+.signature [data-cursor="rio"] {
+  padding-inline: 12%;
+  text-shadow: 2px 2px #b51b69, 3px 4px var(--shade);
+  -webkit-text-stroke: 3px var(--shade);
+  paint-order: stroke fill;
+}
+.signature [data-cursor="rio"]::after {
+  top: 5%;
+  right: 11%;
+  width: 6%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .playing [data-cursor="terminal"]::after { animation: floppy 6s steps(4) infinite }
+  .playing [data-cursor="d20"]::before { animation: float-book 2.8s steps(3) infinite alternate }
+  .playing [data-cursor="d20"]::after { animation: float-book 2.8s steps(3) infinite alternate-reverse }
+  .playing [data-cursor="rio"]::after { animation: tram 7s steps(20) infinite alternate }
+}
+@keyframes floppy {
+  0%, 78%, 100% { transform: rotate(0) }
+  86% { transform: rotate(-12deg) }
+  94% { transform: rotate(6deg) }
+}
+@keyframes float-book { from { translate: 0 2px } to { translate: 0 -2px } }
+@keyframes tram { to { right: 0; top: 21% } }
+@media (hover: hover) {
+  .signature span:hover { filter: brightness(1.24) }
+}
+@media (max-width: 800px) {
+  .signature { width: 100%; grid-template-columns: 1fr; gap: 2px; padding: 2px }
+  .signature span { min-height: clamp(48px, 14cqw, 64px) }
+  .signature span::before, .signature span::after { width: min(13%, 52px) }
+  [data-cursor="terminal"] { font-size: clamp(21px, 6.6cqw, 28px) }
+  [data-cursor="d20"] { font-size: clamp(19px, 6.2cqw, 28px) }
+  [data-cursor="rio"] { font-size: clamp(16px, 5.2cqw, 22px) }
+}

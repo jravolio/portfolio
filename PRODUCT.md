@@ -8,52 +8,22 @@ A single-owner portfolio for **Julio Cesar Avolio**, a product engineer in Rio d
 working remotely. It exists to make a hiring manager or founder stop, and then to let them
 find the facts fast. The only conversion is "this person should build things for us".
 
-English only. No blog.
+## Readers
 
-## Who it is for
+A hiring manager, engineer or founder should be able to find Julio’s current work and a
+way to reach him in the first section. Readers looking for evidence can expand work logs
+for six roles at five companies. Peers can discover the tabletop project, music and posts.
 
-**First: the technical evaluator.** A staff engineer, engineering manager or founder who
-opens the link from LinkedIn or a referral and has little time. The hero answers "who,
-where, what now, what before" in one screen, and the contents list on the right jumps to
-any entry.
+## Voice and artwork
 
-**Second: peers**, who share it if it earns sharing.
+Write in the first person. Use English for the portfolio and keep personal greetings
+and quoted posts in their original language. Prefer specific results to adjectives.
+Avoid em dashes in copy. Career facts come from the LinkedIn experience supplied on
+2026-12-18 and recorded in [the résumé](src/data/resume.ts).
 
-## The fiction
+Julio runs tabletop games in Rio de Janeiro. His homepage mixes that part of his life
+with his work. The wizard frog types at a CRT, the die works, and the footer links back
+to the jobs behind the stories. Visitors can read every role without playing with the art.
 
-The owner runs tabletop RPGs as a Game Master, and the campaign that stayed with them was
-Curse of Strahd. The site is an original gothic valley in that spirit:
-
-| On the page | What it stands for |
-|---|---|
-| The lord on the castle balcony | The owner |
-| The keep | SockPuppet, the current role |
-| The bats leaving the high tower | The agent workflows the owner designs |
-| The scribe's tower in the village | RollSummary, the owner's product |
-| The river bridge | topictree (a content delivery network) |
-| The mill | V.tal (automation) |
-| The gate tower | Oi (monitoring and incident handling) |
-| The study | Off duty: games, the table, the home server |
-| Villagers on the road, skeletons in the graveyard | Nothing. They are there so the valley is lived in |
-| Tarot-style cards | One per entry; a nod to the campaign's card reading |
-
-The fiction is decoration. A reader who ignores it loses nothing: real names lead every
-panel, and the fiction's names appear small and muted.
-
-## Voice
-
-- Facts are plain, first person and specific: what was built, with its number.
-- The lord speaks in one italic line per entry, dry and polite. Never in the facts.
-- No adjective inflation: no "cutting-edge", "robust", "seamless", "leveraging".
-- No em dashes in copy.
-
-## Content of record
-
-The owner's LinkedIn profile as of 2026-11-18, mirrored into `src/data/resume.ts`.
-
-## Non-goals
-
-- No CMS, contact form, testimonials, logo wall or newsletter.
-- No analytics beyond Vercel Analytics and Speed Insights, which the layout mounts.
-- No fallback for browsers without JavaScript or WebGL, and no separate plain CV page. The
-  owner chose this.
+There is no CMS, contact form, tracking script or separate CV page. The saved page
+works offline. On the hosted site the radio and posts can update from their providers.

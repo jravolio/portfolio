@@ -1,27 +1,22 @@
-# AGENTS.md
+# Portfolio
 
-Working notes for anyone (human or agent) editing this repo.
-
-Read [ARCHITECTURE.md](ARCHITECTURE.md) before touching `src/scene/` and
-[DESIGN.md](DESIGN.md) before touching anything visual. [PRODUCT.md](PRODUCT.md) holds the
-audience, the voice and the fiction.
+Read [Architecture](ARCHITECTURE.md) before changing the build, data flow or canvas.
+Read [Design](DESIGN.md) and [Product](PRODUCT.md) before editing the interface.
 
 ## Rules
 
-1. **Facts live in `src/data/resume.ts`.** One file, typed. Every role, date and figure is
-   quoted from the owner's LinkedIn profile; do not invent a metric, and do not hard-code a
-   fact in a component. The hero summary, the contents list and the JSON-LD are all derived
-   from that file.
-2. **Real names in roman type, fiction in blackletter.** Company names, roles, dates and
-   navigation are set in Grenze. Grenze Gotisch is for the owner's name, card names,
-   numerals, figures and the names of the objects on the study shelf only. Blackletter company names misread ("Agent" as "Rgent").
-3. **Original names only.** The valley is inspired by the owner's Curse of Strahd campaign,
-   which is Wizards of the Coast property. No names, places, maps or art from it appear on
-   the site. The one mention is the dice note in the study, as a fact about the owner.
-4. **One scene, one canvas.** The valley is a single WebGL context behind the page. Do not
-   add a second canvas or a second animated hero.
-5. **The scene never carries a fact.** Everything a reader needs is HTML in `src/app/page.tsx`.
-   The canvas is `aria-hidden`.
+1. Keep roles, dates and figures in the typed résumé in `src/data/resume.ts`. Quote the
+   owner's LinkedIn experience. Never invent metrics or hard-code them in a component.
+   Derive the introduction, work logs and JSON-LD from the same data.
+2. Use Jersey 10 for headings and labels and VT323 for body text. Reserve the illustrated
+   blackletter for the owner’s name. Keep employers, roles and dates legible in HTML.
+3. Keep the names and artwork original. No campaign characters, maps or game assets.
+4. Keep a single visible, decorative canvas behind the page. Draw into offscreen buffers
+   when a sprite needs compositing. Follow the system motion preference.
+5. The scene never carries a fact. Keep the content and destinations in the HTML generated
+   by `scripts/render.mjs`. The canvas is `aria-hidden`.
+6. Keep Spotify and X credentials on the server. Never include local environment files or
+   tokens in the built page, the design archive or a commit.
 
 ## Version pins that look wrong and are not
 
@@ -34,23 +29,8 @@ Bumping either needs a green `pnpm lint`.
 
 ## Verifying
 
-```bash
-pnpm lint && pnpm typecheck && pnpm test && pnpm build
-```
-
-All four must pass. `pnpm test` runs Node's built-in test runner over `tests/`: it covers the
-data in `resume.ts`, the terrain height function and the baked model file's format. There are
-no component or WebGL tests; the stops are checked by eye. For visual work, look at every stop (`hero`, `seat`, `swarm`,
-`chronicler`, `courier`, `artificer`, `watchman`, `study`, `gate`) at 1440px and 390px:
-scroll to the section's `offsetTop` and wait three seconds for the camera to settle. Check
-once with reduced motion on.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. All four must pass.
+Run `python3 tests/hero_browser.py` against the build with Playwright and Chrome.
+Check the introduction, contact links, Experience, Lately and footer at 1440px and
+390px. Check with reduced motion on. Use the local HTTP server to test real provider
+responses. Opening the HTML directly exercises the offline page.

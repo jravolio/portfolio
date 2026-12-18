@@ -1,0 +1,251 @@
+@font-face {
+  font-family: Changa;
+  src: url("changa-one.ttf") format("truetype");
+  font-style: italic;
+  font-display: swap;
+}
+body {
+  --lemon: #ffe330;
+  --sky: url("orbit.png");
+  --link: italic 400 clamp(16px,2.1cqw,26px)/1 Changa, sans-serif;
+  background: #030310;
+}
+body:is(.classic,.sides):not([data-view])::before {
+  background: url("stars.png") center / 340px repeat;
+}
+body:not([data-view="city"])::before { background-size: cover }
+body[data-view="city"]::before { background-image: url("rio.png") }
+h1 { position: relative; width: 100% }
+#nameplate { position: absolute; height: 100% }
+#nameplate { left: 50%; translate: -50% }
+.ports, .home, .extra p, .throw, .signature { display: none }
+.planet, .home, .throw {
+  color: var(--lemon);
+  font: var(--link);
+  text-decoration: none;
+  text-transform: none;
+  text-shadow: 1px 2px #381268, 0 0 4px #030310, 2px 3px #030310;
+}
+.planet {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  align-content: center;
+  gap: .15em;
+}
+.planet span {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 104/76;
+}
+.planet * { pointer-events: none }
+.planet img { display: block; width: 100%; height: auto; image-rendering: pixelated }
+.planet .face {
+  position: absolute;
+  left: 23%;
+  top: 13%;
+  width: 54%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  image-rendering: auto;
+}
+.about span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("halo-front.png") center / cover;
+  image-rendering: pixelated;
+}
+.planet b { font-weight: inherit; max-width: 100%; text-wrap: balance }
+.planet:is(:hover,:focus-visible), .home:is(:hover,:focus-visible) { color: white }
+.planet:is(:hover,:focus-visible) span { transform: translateY(-4px) rotate(-7deg) scale(1.11) }
+.planet:nth-child(2n):is(:hover,:focus-visible) span { transform: translateY(-4px) rotate(7deg) scale(1.11) }
+.planet:active span { transform: scale(.95) }
+.playing .planet span { transition: transform 230ms cubic-bezier(.15,.83,.26,1) }
+.preview { grid-area: 1 / 2 / 2 / 3 }
+h2 { font: italic 400 clamp(30px,4cqw,46px)/1 Changa, sans-serif; letter-spacing: -.025em }
+h2:focus { outline: none }
+.extra { grid-column: 1 / -1; color: var(--gold) }
+[data-view="about"] .extra,
+[data-view="work"] .bio + .bio,
+:is([data-view="table"], [data-view="recaps"]) .bio:first-of-type,
+[data-view="city"] .bio { display: none }
+:is([data-view="table"], [data-view="recaps"]) .bio { margin-top: 0 }
+[data-view="table"]::before { background: url("castle.png") center / cover }
+[data-view="city"] .extra { font-size: 1.25em }
+[data-view="recaps"] .extra img { width: 100%; margin-top: 12px; display: block }
+[data-view="city"] figcaption { color: white; text-shadow: 1px 2px #030310 }
+[data-view="work"] .extra .work, [data-view="table"] .extra .table,
+[data-view="city"] .extra .city, [data-view="recaps"] .extra .recaps {
+  display: block;
+  margin-top: 14px;
+}
+[data-view] {
+  & .home { display: block; width: fit-content; margin: auto auto 32px; padding: 12px }
+  & .home::before { content: "‹ " }
+  & header { width: 76%; margin: auto }
+  & .intro { background: #080723e6; box-shadow: 0 0 28px 16px #080723e6 }
+}
+@media (scripting: enabled) {
+  body:not([data-view]) {
+    & .ports { display: contents }
+    & main { padding: 0; width: min(94vw, 1120px, max(780px, 131svh)); aspect-ratio: 1.36 }
+    & .planet, & header {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      translate: -50% -50%;
+      width: var(--size, 14%);
+    }
+    & header { --x: 50%; --y: 49%; --size: 61% }
+    & .work { --x: 23%; --y: 20% }
+    & .table { --x: 50%; --y: 11% }
+    & .city { --x: 77%; --y: 20% }
+    & .about { --x: 10%; --y: 49% }
+    & .recaps { --x: 90%; --y: 49% }
+    & .mail { --x: 38%; --y: 87% }
+    & .code { --x: 15%; --y: 75% }
+    & .network { --x: 83%; --y: 78% }
+  }
+
+  :is(.classic,.intern):not([data-view]) {
+    & .shift { display: contents }
+    & .intro, & figcaption .intern { display: none }
+    & figure {
+      position: absolute;
+      margin: 0;
+      left: 60%;
+      top: 81%;
+      translate: -50% -50%;
+      width: 19%;
+    }
+    & figcaption { margin: 5px auto 0; width: fit-content }
+    & .throw { display: block }
+    & .studio button { inset: 0; width: 100%; height: 100%; translate: none; aspect-ratio: auto }
+    & figure:has(button:is(:hover,:focus-visible)) .throw { color: #fff }
+  }
+
+  .intern:not([data-view]) {
+    & header { --y: 14%; --size: 79% }
+    & figure { width: 42%; left: 50%; top: 53% }
+    & .work { --x: 20%; --y: 34% }
+    & .table { --x: 80%; --y: 34% }
+    & .about { --x: 13%; --y: 57% }
+    & .recaps { --x: 87%; --y: 57% }
+    & .city { --x: 20%; --y: 79% }
+    & .code { --x: 80%; --y: 79% }
+    & .mail { --x: 41%; --y: 90% }
+    & .network { --x: 59%; --y: 90% }
+  }
+
+  :is(.arc,.sides):not([data-view]) {
+    & .about, & .recaps, & nav { display: none }
+    & .shift { margin: 0; position: absolute; left: 50%; translate: -50% -50% }
+    & .intro { margin: 0; align-items: center; gap: 18px; grid-template-columns: 24% 1fr }
+  }
+  .arc:not([data-view]) {
+    & main { min-height: 610px }
+    & header { --y: 10%; --size: 70% }
+    & .planet { --size: 12% }
+    & .work { --x: 24%; --y: 30% }
+    & .table { --x: 50%; --y: 34% }
+    & .city { --x: 76%; --y: 30% }
+    & .shift { top: 62%; width: 85%; grid-template-columns: 58% 42% }
+    & .code { --x: 25%; --y: 87% }
+    & .mail { --x: 50%; --y: 90% }
+    & .network { --x: 75%; --y: 87% }
+  }
+  .sides:not([data-view]) {
+    & main { min-height: 640px }
+    & header { --y: 12%; --size: 82% }
+    & .work, & .table, & .city { --x: 14% }
+    & .code, & .mail, & .network { --x: 86% }
+    & .work, & .code { --y: 34% }
+    & .table, & .mail { --y: 59% }
+    & .city, & .network { --y: 84% }
+    & .shift { width: 46%; top: 61%; display: flex; flex-direction: column; gap: 3cqw }
+    & figure { margin: 0; width: 70% }
+    & .preview { grid-area: auto; inset: auto 0 0; margin: auto; width: min(100%,360px) }
+  }
+}
+@media (scripting: enabled) and (max-width: 800px) {
+  body:not([data-view]) {
+    --link: italic 400 clamp(15px,4.2cqw,20px)/1 Changa, sans-serif;
+    & main { width: min(96vw, 520px); min-height: auto; aspect-ratio: auto }
+    & .planet { --size: 27% }
+  }
+  :is(.classic,.intern):not([data-view]) {
+    & main { height: clamp(max(590px, min(170vw, 860px)), 96svh, min(200vw, 880px)) }
+    & .work { --x: 18%; --y: 26% }
+    & .table { --x: 50%; --y: 10% }
+    & .city { --x: 82%; --y: 26% }
+    & .about { --x: 17%; --y: 62% }
+    & .recaps { --x: 83%; --y: 62% }
+    & header { --y: 43%; --size: 98% }
+    & .code { --x: 17%; --y: 83% }
+    & .mail { --x: 50%; --y: 91% }
+    & .network { --x: 83%; --y: 83% }
+    & figure { width: 35%; left: 50%; top: 71% }
+  }
+  .intern:not([data-view]) {
+    & header { --y: 9% }
+    & figure { width: 60%; top: 46% }
+    & .work { --x: 23%; --y: 24% }
+    & .table { --x: 77%; --y: 24% }
+    & .about { --y: 66% }
+    & .recaps { --y: 66% }
+    & .city { --x: 17%; --y: 85% }
+    & .code { --x: 83%; --y: 85% }
+    & .mail { --x: 50%; --y: 75% }
+    & .network { --x: 50%; --y: 92% }
+  }
+  :is(.arc,.sides):not([data-view]) {
+    & main {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      align-items: start;
+      justify-items: center;
+      row-gap: 20px;
+      padding: 18px 0;
+    }
+    & .planet, & header, & .shift { position: static; translate: none }
+    & header { position: relative; inset: auto; grid-area: 1 / 1 / 2 / -1; width: 96% }
+    & .planet { width: 90% }
+    & .work, & .table, & .city { grid-row: 2 }
+    & .code, & .mail, & .network { grid-row: 4 }
+    & .code { grid-column: 1 }
+    & .mail { grid-column: 2 }
+    & .network { grid-column: 3 }
+    & .shift { grid-area: 3 / 1 / 4 / -1; width: 100%; gap: 12px }
+    & .intro { margin-inline: 5%; gap: 12px; grid-template-columns: 21% 1fr }
+    & h2 { font-size: clamp(26px,8cqw,34px); margin: 0 }
+    & figure { width: 60%; margin: 0 }
+    & figcaption { margin: 4px 0 }
+    & .preview { margin: 0; width: min(340px,100vw - 32px); inset: var(--preview-top) auto auto 50% }
+  }
+  .sides:not([data-view]) {
+    & main { grid-template-columns: 1fr 44% 1fr; row-gap: 15px; align-items: center }
+    & .shift { display: contents }
+    & .intro { grid-area: 2 / 1 / 3 / -1 }
+    & .planet { width: 96%; font-size: clamp(14px,4cqw,19px) }
+    & .work, & .table, & .city { grid-column: 1 }
+    & .code, & .mail, & .network { grid-column: 3 }
+    & .work, & .code { grid-row: 3 }
+    & .table, & .mail { grid-row: 4 }
+    & .city, & .network { grid-row: 5 }
+    & figure { width: 100%; grid-area: 3 / 2 / 6 / 3 }
+  }
+}
+@media (max-width: 800px) {
+  [data-view] {
+    & header { width: 100% }
+    & .home { margin-bottom: 12px }
+    & h2 { font-size: 7.6cqw; margin: 0 }
+    & .shift { margin-inline: 4% }
+    & .intro { margin-inline: 4% }
+    & .extra:has(p) p { margin: 0 }
+  }
+  [data-view="city"]::before { background-image: url("rio-phone.png") }
+  [data-view="table"]::before { background-image: url("castle-phone.png") }
+}

@@ -1,0 +1,7 @@
+.env*
+.model-candidates
+design
+dist
+out
+public
+tests

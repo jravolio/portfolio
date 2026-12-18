@@ -1,14 +1,40 @@
-// Every fact on the site lives here. Roles, dates and figures are quoted from the LinkedIn profile as of 2026-11-18.
+// Roles, dates and figures are from the LinkedIn experience supplied on 2026-12-18.
+import { xHandle, xUserId } from "./x.mjs";
 
 const CITY = "Rio de Janeiro";
 
 export const SITE = {
   url: "https://devjravolio.com",
   name: "Julio Cesar Avolio",
+  displayName: "Julio Avolio",
+  messages: [
+    "Oi, tudo bem?",
+    "brb, rolling dice",
+    "The frog did it.",
+    "I cast git push!",
+    "Roll for snacks.",
+    "Who took notes?",
+    "One more turn?",
+    "Nat 1. Typical.",
+    "psst… try the die",
+  ],
+  intro: "I lead design and front end",
+  workProduct: "Scout",
+  scoutUrl: "https://www.sockpuppet.io/sockpuppet-scout/",
+  scoutNote: "I design how investigators open sites in isolated browsers.",
+  companyUrl: "https://www.sockpuppet.io/",
+  companyNote: "My day job. We build tools for online investigations.",
+  tabletop: "When I’m away from the keyboard, I run tabletop games.",
+  projectName: "RollSummary",
+  projectNote: "I built this to turn our recordings into recaps and a wiki.",
+  hobby: "Game Master",
+  product: "https://rollsummary.com",
   title: "Product Engineer",
   email: "jravolio892@gmail.com",
   github: "https://github.com/jravolio",
   linkedin: "https://www.linkedin.com/in/julio-cesar-avolio/",
+  xHandle,
+  xUserId,
   city: CITY,
   countryCode: "BR",
   location: `${CITY}, Brazil`,
@@ -56,6 +82,13 @@ export type Card = {
   stack: string[];
 };
 
+const scoutWorkflow = {
+  topic: "Agent workflow",
+  items: [
+    "I designed the multi-agent workflow we use on Scout. An orchestrator hands a ticket to a coding agent. A second agent tests the change in a browser and records a demo video with captions for each acceptance criterion.",
+  ],
+};
+
 export const CARDS: Card[] = [
   {
     id: "seat",
@@ -76,7 +109,7 @@ export const CARDS: Card[] = [
         location: "Remote",
       },
     ],
-    lede: "I lead design and front end for Scout, the company's new product, which gives investigative teams governed, isolated access to hundreds of online platforms.",
+    lede: "I lead design and front end for Scout. Investigators use it to access hundreds of sites in isolated browsers. We shipped the portal and staff console to beta in about four weeks.",
     figures: [
       { value: "4 weeks", label: "from an empty repo to beta" },
       { value: "165", label: "merge requests in 3 months" },
@@ -86,7 +119,7 @@ export const CARDS: Card[] = [
       {
         topic: "Scout from zero",
         items: [
-          "Took the customer portal and staff console from an empty repo to beta in about 4 weeks and to general availability in about 2 months. 165 merge requests in 3 months.",
+          "We went from an empty repo to general availability in about two months. That first stretch included 165 merge requests in three months.",
           "Work across the stack, from interface to database: usage trends, demand reports, audit logs and data exports, with sign-in and role-based access on WorkOS.",
         ],
       },
@@ -99,7 +132,7 @@ export const CARDS: Card[] = [
       {
         topic: "Engineering speed",
         items: [
-          "Led a front-end refactor across both apps: duplicated code moved into one shared package, one lint and format setup, and upgrades to Vitest 5, TypeScript 7 and Node 26. About 3,700 tests now run 31% to 38% faster and the codebase is about 2,000 lines smaller.",
+          "Led a front-end refactor across both apps: duplicated code moved into one shared package, one lint and format setup with Oxlint and Oxfmt, and upgrades to Vitest 5, TypeScript 7 and Node 26. About 3,700 tests now run 31% to 38% faster and the codebase is about 2,000 lines smaller.",
           "Sped up CI and the commit loop in GitLab CI: per-pipeline dependency caching, shared checks that run once instead of once per app, and a pre-commit hook that formats, lints and typechecks in about 6 seconds.",
         ],
       },
@@ -109,6 +142,7 @@ export const CARDS: Card[] = [
           "Shipped product analytics end to end on PostHog, with error tracking in Sentry, feeding the dashboards Product uses for the north star metric, activation funnel and launch success rate.",
         ],
       },
+      scoutWorkflow,
       {
         topic: "Earlier, on the existing portal",
         items: ["The Evidence Locker, a staff provisioning wizard and a service status system."],
@@ -146,12 +180,7 @@ export const CARDS: Card[] = [
       "A second agent tests it in a real browser and records a demo video, captioned by acceptance criterion.",
     ],
     deeds: [
-      {
-        topic: "At SockPuppet",
-        items: [
-          "Designed the multi-agent workflow Scout ships through: an orchestrator hands each ticket to a coding agent, then a second agent tests the change in a real browser and records a demo video captioned by acceptance criterion.",
-        ],
-      },
+      { ...scoutWorkflow, topic: "At SockPuppet" },
       {
         topic: "At RollSummary",
         items: [
@@ -173,15 +202,15 @@ export const CARDS: Card[] = [
     roles: [
       {
         org: "RollSummary",
-        title: "Founder and Engineer",
-        terms: "Side project",
+        title: "Founder & Engineer",
+        terms: "Part-time side project",
         start: "2024-07",
         end: null,
         location: "Remote",
       },
     ],
-    link: { href: "https://rollsummary.com", label: "rollsummary.com" },
-    lede: "I build and operate a live SaaS that turns tabletop RPG session recordings into transcripts, summaries and a campaign wiki. I am its only engineer.",
+    link: { href: SITE.product, label: "rollsummary.com" },
+    lede: "I turn tabletop recordings into transcripts, recaps and a campaign wiki. I’m the only engineer, and I run the service for 26 paying customers.",
     figures: [
       { value: "26", label: "paying customers" },
       { value: "0", label: "inbound ports open on the server" },
@@ -249,7 +278,7 @@ export const CARDS: Card[] = [
         location: "Remote",
       },
     ],
-    lede: "Working in Python on Google Cloud, I designed and built the company's content delivery network and the image pipeline behind it.",
+    lede: "I built the thumbnail pipeline and content delivery network in Python on Google Cloud. Images loaded 40% faster. Skipping thumbnails we already had cut costs by about 20%.",
     figures: [
       { value: "40%", label: "faster image loading" },
       { value: "About 20%", label: "lower CDN cost" },
@@ -316,7 +345,7 @@ export const CARDS: Card[] = [
         location: "Rio de Janeiro",
       },
     ],
-    lede: "I started as an operations intern and stayed on as a full-stack developer, automating critical network operations tasks and building the web tools the operations teams used to watch the result.",
+    lede: "I started out monitoring servers. Later, I led the project to automate approval tests for new network devices. We cut the time it took to approve a device by 80%.",
     figures: [{ value: "80%", label: "less time to homologate a new device" }],
     deeds: [
       {
@@ -374,7 +403,7 @@ export const CARDS: Card[] = [
         location: "Rio de Janeiro",
       },
     ],
-    lede: "An internship keeping critical systems and networks available, and handling the alarms when they were not.",
+    lede: "I kept an eye on the network with Grafana and Zabbix, handled alarms and tracked incidents through to resolution in SGFT.",
     figures: [],
     deeds: [
       {

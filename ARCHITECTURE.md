@@ -1,151 +1,49 @@
-# ARCHITECTURE
+# Star atlas
 
-A single-page portfolio: server-rendered HTML over one fixed WebGL canvas.
+## Static page
 
-## Stack
+[The renderer](scripts/render.mjs) takes portfolio facts and link destinations from [the résumé](src/data/resume.ts). It writes semantic HTML with a Person record, the portrait, two Pen sprites, two local fonts, [CSS](src/style.css) and plain JavaScript. No server, runtime package, tracking script or CDN is needed to view the result. Each entry with roles becomes one employer in Experience. The two V.tal roles share a work log. The agent workflow appears inside SockPuppet. The older fictional card names stay in the source tree.
 
-| | |
-|---|---|
-| Framework | Next.js 16, App Router, Turbopack |
-| React | 19 |
-| 3D | three.js 0.187, vanilla (no React Three Fiber), WebGL2 |
-| Styling | Tailwind CSS 4 for the reset; the design is plain CSS in `globals.css` |
-| Fonts | Grenze and Grenze Gotisch through `next/font/google` |
-| Package manager | pnpm |
+[The build](scripts/build.mjs) writes the page to `dist/index.html` with the font licenses, robots file and sitemap alongside it. Deploy the contents of `dist/`. Keep the older concept boards in `design/` out of the public output.
 
-Two versions are deliberately not latest; see AGENTS.md.
+## Live activity
 
-## Layout
+[The Node server](scripts/server.mjs) serves only the listed build files and two read-only endpoints. The desktop player fallback is limited to loopback development. Hosting the static files alone shows [the saved posts](src/data/posts.json) and an offline radio. [The X account](src/data/x.mjs) supplies the handle and numeric ID to the résumé and server. Vercel and the local server share the [posts](api/posts.js) and [playback](api/now-playing.js) handlers.
 
-```
-src/
-  app/
-    layout.tsx page.tsx     one route; page.tsx is a server component
-    globals.css fonts.ts
-    robots.ts sitemap.ts
-  components/
-    valley-stage.tsx        client: mounts the canvas, lazy-loads the scene
-    place-panel.tsx         server: one sheet per entry, plus its full-record dialog
-    reading.tsx             client: the dialog element and the buttons that open it
-    place-index.tsx         client: contents list with the current stop
-    study.tsx               client: the relic tabs
-    emblems.tsx relic-art.tsx  card art and the shelf objects (SVG); only relic-art ships to the client
-    ink-defs.tsx            the hand-drawn SVG filter
-    sheet-head.tsx          the kind / position header every sheet shares
-  data/resume.ts            every fact on the site
-  scene/
-    terrain.ts              the height function
-    landmarks.ts            where the named places are
-    world.ts                builds all geometry
-    classes.mjs rng.ts      material class ids; the seeded random generator
-    walkers.ts              the people: limb rigs, routes, walk cycle
-    kit.ts kit-manifest.json  decoder and index for the baked kit models
-    path.ts                 camera stops and the spline through them
-    shaders.ts ink.ts       the two passes and the palette
-    valley.ts               renderer, scroll mapping, frame loop
-```
+[The activity script](src/lately.js) starts when the section comes within 320 pixels of the viewport. It stops polling when the tab is hidden or the section is out of range. The server coalesces simultaneous requests in [the provider module](scripts/lately.mjs).
 
-## The scene
+- `/api/posts` returns the three newest available posts with an ID, date, text and optional photo or video poster. When an X bearer token is configured, the server matches the first attachment by media key on the user timeline, excluding replies and reposts. Without a token the local reader extracts public profile entries and the hosted function returns an empty list to preserve the built-in cards. The browser updates the existing message windows with plain text and links to the original posts.
+- [The snapshot command](scripts/posts.mjs) requires three posts before replacing the snapshot. It saves previews from X’s image host alongside the [display picture](src/assets/julio-x.jpg) in [the assets directory](src/assets/posts/). The renderer embeds them in the standalone page. Live cards reuse saved images by post ID, fetch new previews without a referrer and keep the text link available if a preview fails.
+- `/api/now-playing` returns a track ID, artist and title, a null song when idle, or an offline flag. The radio checks every 15 seconds and the server caches for 10 seconds. [The setup command](scripts/connect-spotify.mjs) uses Spotify’s [authorization code flow with PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) and requests only `user-read-currently-playing`. The client links directly to the track and uses the white logo from [Spotify’s design resources](https://developer.spotify.com/documentation/design).
 
-Most of the valley is built in code at load: terrain from one height function, and the
-castle, houses, bridge, mill and gate from boxes, cylinders, cones and a few extruded
-shapes. `terrain.ts` is the single source for the ground, so the mesh, the things standing
-on it and the camera all agree.
+## Art and layout
 
-### Kit models
+The portrait and greeting share a row above the bio. The frog sits in the right column on desktop. At 800 px and below, the introduction centres and the frog moves below the bio. The contact links and three footer destinations keep their own rows. Each work log is a native HTML disclosure with its dates, job titles and short description always visible. Product Engineer and Game Master link to the corresponding employer, and Rio opens a postcard with a clock set to the city’s time zone.
 
-Pines, dead trees, the church, the graveyard, lantern posts, the well, the cart and the
-people come from CC0 model packs (KayKit Medieval Hexagon Pack, KayKit Halloween Bits, Kenney Graveyard Kit,
-Kenney Fantasy Town Kit). They are not loaded as glTF. `scripts/bake-models.mjs` reads the
-picked models, samples each vertex's colour from the pack's palette texture, turns the
-colour into a material class and tone, and writes every model into one quantised file,
-`public/models/kit.bin` (12 bytes per vertex), with offsets in `src/scene/kit-manifest.json`.
-`kit.ts` decodes it at load. The site ships no glTF loader and no textures.
+The heading carries the name as image alternative text. It stays visible with JavaScript off. The name reacts to the pointer and has no click action. The single canvas covers only the viewport. The renderer measures the heading and desk in document coordinates and translates the drawing by the scroll offset, including with reduced motion. A resize observer remeasures the page when a work log opens. The renderer skips the masthead and frog once they scroll out of sight.
 
-The packs themselves are not in the repo, so a fresh clone cannot re-bake until they are
-downloaded into `.model-candidates/` (git-ignored). The script expects these folders:
+### Personalizing the illustrations
 
-| Folder | Source (CC0) |
-|---|---|
-| `kaykit-medieval-hexagon-pack/` | github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 |
-| `kaykit-halloween-bits/` | github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0 |
-| `kenney-graveyard-kit/` | kenney.nl/assets/graveyard-kit |
-| `kenney-fantasy-town-kit/` | kenney.nl/assets/fantasy-town-kit |
+Run `node design/vintage/paint.mjs` to redraw the six animated links, five employer illustrations and work log folders in [the site artwork](src/assets/atlas/). These loops use one row of 104 × 76 frames. The folder has five 11 × 9 frames that play forward on opening a log and backward on closing it. The renderer reads the frame count from the PNG width. CSS advances all the layers of an illustration in sync. On mouse hover, [the scene script](src/night.js) measures the pointer against the fixed contact link. CSS tilts the artwork and projects the layers at the depths given in the renderer. The two halves of the LinkedIn ring share a depth so their ends meet. The first frame doubles as the still illustration. The other drawings go to `design/vintage/`. Copy only the still illustrations you changed into the site artwork, then run `pnpm build`. The employer mapping and the three footer links live in [the renderer](scripts/render.mjs). Each footer destination uses a matching `data-cursor` value.
 
-Unzip each so the paths at the top of `MODELS` resolve. To add or change a model, edit
-`MODELS` in the script and run `node scripts/bake-models.mjs`. `--inspect` prints each model's dominant colours without
-writing, which is how the colour rules in `classify` were tuned.
+The mailbox raises its flag. The Spotify character uses two strips of 104 × 104 frames. The activity script sets `#radio.on-air` only for an active track. That switches from [the seated pose](src/assets/atlas/radio-idle.png) to [the walking pose](src/assets/atlas/radio.png) with music notes. Paused, stopped and offline states use the seated pose. Reduced motion shows the first frame of the matching strip.
 
-### People
+### Interactions
 
-The villagers, the two graveyard skeletons and the ghost are Kenney Graveyard Kit
-characters. Each is six rigid parts (torso, head, arms, legs) with no skeleton, so the bake
-keeps a limb index per vertex (the high nibble of the class byte) and each limb's joint.
-`walkers.ts` splits a character into its parts and swings the limbs itself: no animation
-clips are shipped. Walkers follow the road (`roadX`) or a straight line, turn round at the
-ends, and stand on `groundAt`, which is the terrain except on the bridge deck.
+- [Chat](src/chat.js) starts with the greeting in HTML. The full line holds the bubble’s width while a second, decorative layer types over it. Messages come from `SITE.messages` in random order without repeats until the greeting returns. After each line there’s a 6.5 to 9 second reading break. Pressing the portrait or bubble cancels the current timer, cycles the photo and starts a fresh line. With reduced motion the text changes only on request, all at once.
 
-Kit buildings other than the church were tried and dropped: under the night palette they
-read as dark blobs, and the hand-built timber houses read better.
+- [Project previews](src/previews.js) open on hover or keyboard focus. Each link has a local picture and a caption from `SITE`. The picture appears in the frog’s place on desktop and beside the bio on narrow screens. Touch users tap the name once to preview it, then tap the card or name to visit. Escape or an outside tap closes the preview. The short scan across the image respects reduced motion.
 
-### Two passes
+- [Masthead](src/art/masthead.js) separates the original Pen B artwork into eleven metal letters and two stationary skulls. The letter boundaries refer to the 1320 px source image. Each letter rises, glints and ignites in reading order. After the first 1.12 seconds, the renderer uses the original plate until a pointer passes over a letter. Reduced motion shows the complete name. The fire runs on a 330 × 55 grid at 15 frames per second. A bitmap alphabet turns the heat into rising marks. Both candle wicks flicker independently.
+- The pointer samples the last rendered fire grid and each candle’s flame separately. Contact bends the nearest flames, and a fast stroke lifts a few cinders. A moving band of red, gold and white runs up the arrow from its tail. The arrow retains warmth across brief gaps in the flicker. Away from the fire it cools from the tip down in up to 1.8 seconds. Switching on reduced motion clears the heat.
+- [Stars](src/art/stars.js) twinkle at fixed positions behind the page and avoid text, links and artwork. The cursor leaves gold and lilac sparks in a separate layer above the content. They fade in 420 ms and never intercept clicks. The hotter the arrow, the more sparks become orange and yellow embers. Scrolling or switching on reduced motion clears the trail.
+- [The cursor](src/art/cursor.js) draws a 24 × 24 grid in a 28 px SVG. The mouse sets its position immediately. Over links, buttons and work logs, the arrow becomes a wand in 100 ms. Its star marks the click point and flashes on press. The three footer illustrations keep their own cursors with 270 ms entrances and 145 ms exits. The terminal unfolds, the d20 turns to a new roll once per entry and the mountains rise from the water. With reduced motion the cursor changes shape instantly. Touch and forced colors keep the system pointer.
+- [Sound effects](src/sounds.js) use the same targets as the wand. The renderer embeds [a short edit](src/assets/mouse-click.wav) of [Mouse clicks by Breviceps](https://freesound.org/people/Breviceps/sounds/447938/) (CC0). The first action unlocks Web Audio and decodes the clip once. Mouse presses play up to the 80 ms split and releases play the rest. Keyboard activations and completed taps play both parts together. The speaker stores the mute setting locally.
+- [Brushes](src/art/pixels.js) paint the [desk](src/art/desk.js) and [frog](src/art/frog.js) at 300 × 202. A native button over the red die rolls a d20 and reports the result on the monitor and in an HTML output element. Rolls skip the bounce with reduced motion.
+- [Playback](src/night.js) renders idle animation at 30 frames per second, aligns scrolling to browser frames and suspends the loop in hidden tabs. The canvas, chat and illustrated links follow the system motion preference, including changes while the page is open. Focus and hover send a short hint to the monitor.
 
-1. **Geometry pass** into a render target with two colour attachments and a depth texture.
-   Every vertex carries `aTag = (class, tone, id)`. The fragment shader writes lit tone,
-   material class and object id to attachment 0 and the view normal to attachment 1. Both
-   are sampled with nearest filtering because classes and ids are read back as exact values.
-2. **Ink pass**, one full-screen triangle pair. It finds edges from depth, normal and id
-   discontinuities, colours each pixel from its class and tone, lays ink hatching in shadow
-   and chalk hatching in light, adds height mist from the reconstructed world position,
-   window glow, paper grain and a vignette.
+## Assets
 
-Line boil comes from quantising time: the UV wobble and the hatch offsets use
-`floor(time * 6)` as a seed, so lines hold for a moment and then redraw.
+The three 656 × 282 WebP previews are embedded at build time. [Scout](src/assets/scout.webp) uses the [launch graphic](https://www.sockpuppet.io/2026/11/04/sockpuppet-scout-launch/) in a dark palette. [SockPuppet](src/assets/sockpuppet.webp) adapts the [company’s public diagram](https://www.sockpuppet.io/). The [RollSummary](src/assets/rollsummary.webp) image uses the recording and transcription panels from the [public demo](https://rollsummary.com/) with a fictional sample about the frog. The latter two use the portfolio’s pixel type.
 
-Object ids are what make details draw: two parts with different ids get an outline between
-them even when coplanar, so a timber beam or a window bar is a thin box with its own id.
-
-### Material classes
-
-`classes.mjs` is the one place class ids are defined. `world.ts`, `shaders.ts` and
-`scripts/bake-models.mjs` all import it, and the baked `kit.bin` stores the ids, so a
-renumbering happens there and nowhere else. `PALETTE` in `ink.ts` is keyed by class name, so
-TypeScript rejects a class without a colour, and the shader's `uPal` length follows it. The
-class is encoded as `(class + 0.5) / CLASS_SLOTS` (16) in an 8-bit channel.
-
-## Scroll model
-
-Each stop is a tall `<section>` whose content is `position: sticky`. `valley.ts` measures
-the sections' tops and maps `scrollY` to a progress value: stop `i` at the top of section
-`i`. The camera holds for the first 36% of a section, then eases to the next stop along a
-Catmull-Rom spline. The same loop writes `--presence` on each section, which the CSS uses
-for the panel's opacity.
-
-`path.ts` also holds two waypoints that are not stops; they steer the camera around the
-castle on the way to and from the high tower.
-
-`path.ts` aims each stop to the left of its subject so the subject sits right of the panel.
-On a portrait screen it aims below the subject instead, so the subject sits above the panel.
-
-## Gotchas
-
-- `RawShaderMaterial` does not get three's `USE_INSTANCING` define. The pines use a second
-  material built with `defines: { INSTANCED: 1 }`.
-- Colours are passed to the ink pass as raw sRGB vectors, not `THREE.Color`, because the
-  pass writes straight to the canvas with no colour-space conversion.
-- Everything scattered (houses, trees) checks `occupied`, a list of footprints for the
-  landmark buildings, the castle stairs, lantern posts and each house already placed. A new
-  landmark needs an entry in `FIXED_FOOTPRINTS` or a tree will grow through it.
-- The castle stair is part of the terrain: `height` grades a ramp along the stair line (a
-  cutting where the rock is higher), and `buildStairs` lays the steps on `stairHeight`. An
-  earlier version sampled the ground per step and came out as floating fragments, because
-  the terrain mesh is coarser than the height function.
-- Anything built on a slope needs a plinth or a wall that continues below ground. The
-  mill, the church, the crypt and the gate piers all have one.
-- `roadX` runs dead straight for 13 units either side of the river so the painted road,
-  the bridge deck and the walkers line up.
-- Trees and houses are kept out of a radius around every camera stop and out of each
-  stop's line of sight (`inShot` and `blocksView` in `world.ts`). Move a stop and something
-  may grow in front of the lens.
-- The dialog and its opener are the only client code in a sheet; the sheet's text is
-  rendered on the server once.
+Jersey 10 and VT323 are included under the SIL Open Font License. See the [Jersey 10 license](src/assets/jersey10-OFL.txt) and [VT323 license](src/assets/vt323-OFL.txt). The four 384 × 384 WebP portraits are close crops from Julio’s own photos. They contain no camera or location metadata. [Pen notes](design/README.md) describe the two reused sprites and how to refresh the previews.
