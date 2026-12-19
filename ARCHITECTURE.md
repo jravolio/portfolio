@@ -4,7 +4,9 @@
 
 [The renderer](scripts/render.mjs) takes portfolio facts and link destinations from [the résumé](src/data/resume.ts). It writes semantic HTML with a Person record, the portrait, two Pen sprites, two local fonts, [CSS](src/style.css) and plain JavaScript. No server, runtime package, tracking script or CDN is needed to view the result. Each entry with roles becomes one employer in Experience. The two V.tal roles share a work log. The agent workflow appears inside SockPuppet. The older fictional card names stay in the source tree.
 
-[The build](scripts/build.mjs) writes the page to `dist/index.html` with the font licenses, robots file and sitemap alongside it. Deploy the contents of `dist/`. Keep the older concept boards in `design/` out of the public output.
+[The build](scripts/build.mjs) writes the page to `dist/index.html` with the font licenses, robots file, sitemap and icons alongside it. Deploy the contents of `dist/`. Keep the older concept boards in `design/` out of the public output.
+
+[The icon script](scripts/icons.mjs) crops the d20 from the first frame of [the Game Master strip](src/assets/atlas/master.png) over the night sky. It writes `favicon.ico` at 16, 32 and 48 px from a 64 px square and `apple-touch-icon.png` at 180 px from a 90 px square, with no image library. Redrawing the d20 in `design/vintage/paint.mjs` redraws the icons on the next build. Move `DIE_CENTRE` if the die moves in its frame. The page links both with relative paths, so the tab shows the die from disk too.
 
 ## Live activity
 
