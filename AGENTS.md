@@ -18,15 +18,6 @@ Read [Design](DESIGN.md) and [Product](PRODUCT.md) before editing the interface.
 6. Keep Spotify and X credentials on the server. Never include local environment files or
    tokens in the built page, the design archive or a commit.
 
-## Version pins that look wrong and are not
-
-- `typescript@^6`: v7 is the Go port with no compiler API, and it silently disables
-  type-aware linting through `typescript-eslint`.
-- `eslint@9`: `eslint-plugin-react@7.37.5` calls `context.getFilename()`, removed in
-  ESLint 10, and linting crashes on load.
-
-Bumping either needs a green `pnpm lint`.
-
 ## Verifying
 
 Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. All four must pass.
