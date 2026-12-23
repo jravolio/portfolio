@@ -2,7 +2,7 @@
 
 ## Static page
 
-[The renderer](scripts/render.mjs) takes portfolio facts and link destinations from [the résumé](src/data/resume.ts). It writes semantic HTML with a Person record, the portrait, two Pen sprites, two local fonts, [CSS](src/style.css) and plain JavaScript. No server, runtime package, tracking script or CDN is needed to view the result. The visitor counter is the one part that needs a store, and the page leaves it out without one. Each entry with roles becomes one employer in Experience. The two V.tal roles share a work log. The agent workflow appears inside SockPuppet. The older fictional card names stay in the source tree.
+[The renderer](scripts/render.mjs) takes portfolio facts and link destinations from [the résumé](src/data/resume.ts). It writes semantic HTML with a Person record, the portrait, two Pen sprites, three local typefaces, [CSS](src/style.css) and plain JavaScript. No server, runtime package, tracking script or CDN is needed to view the result. The visitor counter is the one part that needs a store, and the page leaves it out without one. Each entry with roles becomes one employer in Experience. The two V.tal roles share a work log. The agent workflow appears inside SockPuppet. The older fictional card names stay in the source tree.
 
 [The build](scripts/build.mjs) writes the page to `dist/index.html` with the font licenses, robots file, sitemap and icons alongside it. Deploy the contents of `dist/`. Keep the older concept boards in `design/` out of the public output.
 
@@ -55,8 +55,22 @@ The mailbox raises its flag. The Spotify character uses two strips of 104 × 104
 - [The parade](src/art/hopper.js) sends six travelling frogs across the main canvas, each a beat behind the one in front. It draws only while its strip of grass is on screen.
 - [Playback](src/night.js) renders idle animation at 30 frames per second, aligns scrolling to browser frames and suspends the loop in hidden tabs. The canvas, chat and illustrated links follow the system motion preference, including changes while the page is open. Focus and hover send a short hint to the monitor.
 
+## Metal side
+
+The hammer beside the speaker breaks the page. Three blows shatter it, and behind the glass a liquid metal mouth wears a grill that is also the drum machine. People have 32 teeth, 16 above and 16 below, so each row is one bar of sixteenth notes. Capping a tooth puts a sound on that step: chrome is a hat, ice a roll, gold a clap and blood an 808. `SITE.metal` holds all of the words. It is a toy and carries no facts about Julio’s work.
+
+Nothing here runs until the hammer is pressed or the page opens at `#chrome`. Browsers without WebGL 2 never show the hammer. Breaking the page adds one history entry, so the back button repairs it.
+
+- [The smash](src/metal/smash.js) holds the state machine: whole, armed, broken and mending. [The snapshot](src/metal/snapshot.js) pictures the page through an SVG `foreignObject`, which works because every asset is a data URI. [The fracture](src/metal/fracture.js) cuts that picture into convex pieces, so a later blow can break the same pieces again. Repairing plays the flight backwards.
+- [The mouth](src/metal/mouth.js) keeps 32 teeth, a pose and the projection from mouth to screen. The teeth are one instanced mesh, moulded in the vertex shader. [Its shaders](src/metal/mouth-shaders.js) also draw the lips, gums, tongue, drips and the last print pass. [The foundry](src/metal/lettering.js) turns the sixteen letters of each row into a relief that the enamel and metal are lit by.
+- [The world](src/metal/world.js) owns the render targets and draws the mouth, the ripples under its skin and the glass. It starts at 3.2 million pixels a frame and lowers that when frames run late.
+- [The grill](src/metal/grill.js) lays 32 HTML buttons over the drawn teeth and holds the patterns. Each label names the step, row and metal. Dragging paints one metal across several teeth. The jaw is a slider that also closes the filter on the beat.
+- [The beat](src/metal/beat.js) synthesises every sound at 142 BPM through the page’s audio context and schedules 140 ms ahead. The teeth light up from the audio clock. With the sound off, a silent clock keeps the mouth moving.
+
+With reduced motion, one press opens the metal side without the flying glass. The mouth holds still and redraws only when a tooth or the jaw changes. The retro page stops painting while it is broken.
+
 ## Assets
 
 The three 656 × 282 WebP previews are embedded at build time. [Scout](src/assets/scout.webp) uses the [launch graphic](https://www.sockpuppet.io/2026/11/04/sockpuppet-scout-launch/) in a dark palette. [SockPuppet](src/assets/sockpuppet.webp) adapts the [company’s public diagram](https://www.sockpuppet.io/). The [RollSummary](src/assets/rollsummary.webp) image uses the recording and transcription panels from the [public demo](https://rollsummary.com/) with a fictional sample about the frog. The latter two use the portfolio’s pixel type.
 
-Jersey 10 and VT323 are included under the SIL Open Font License. See the [Jersey 10 license](src/assets/jersey10-OFL.txt) and [VT323 license](src/assets/vt323-OFL.txt). The four 384 × 384 WebP portraits are close crops from Julio’s own photos. They contain no camera or location metadata. [Pen notes](design/README.md) describe the two reused sprites and how to refresh the previews.
+Jersey 10 and VT323 are included under the SIL Open Font License. See the [Jersey 10 license](src/assets/jersey10-OFL.txt) and [VT323 license](src/assets/vt323-OFL.txt). The metal side uses Archivo Italic under the same license, in [two subsets](src/assets/archivo-OFL.txt): an expanded one for the engraving and one for text. The four 384 × 384 WebP portraits are close crops from Julio’s own photos. They contain no camera or location metadata. [Pen notes](design/README.md) describe the two reused sprites and how to refresh the previews.

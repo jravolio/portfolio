@@ -140,6 +140,22 @@ function experience(card) {
   </article>`;
 }
 
+/** What the hammer lets out. The canvas draws the mouth, and these buttons sit over its teeth. */
+function metalSide() {
+  const { title, hint, legend, fresh, bare, repair } = SITE.metal;
+  const teeth = Array.from({ length: 32 }, () => '<button type="button" data-cursor="hammer"></button>').join("");
+  return `<section id="chrome" aria-label="The metal side" hidden>
+    <h1 class="sr" tabindex="-1">${title}</h1>
+    <div class="grill" role="group" aria-label="Drum machine">${teeth}</div>
+    <div class="jaw" role="slider" tabindex="0" aria-label="Jaw" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+    <div class="liner">
+      <p>${hint}</p>
+      <p>${Object.entries(legend).map(([metal, sound]) => `<span><b class="${metal}">${metal[0].toUpperCase() + metal.slice(1)}</b> ${sound}.</span>`).join(" ")}</p>
+    </div>
+    <div class="tools"><button type="button">${fresh}</button> <button type="button">${bare}</button> <button type="button" class="repair">${repair}</button></div>
+  </section>`;
+}
+
 export function render() {
   const { name, title, displayName, city, hobby, countryCode, summary, url, email, github, linkedin } = SITE;
   const greeting = `Hey, I’m ${displayName.split(" ")[0]}!`;
@@ -153,14 +169,18 @@ export function render() {
     address: { "@type": "PostalAddress", addressLocality: city, addressCountry: countryCode },
     sameAs: [github, linkedin], worksFor: { "@type": "Organization", name: CARDS[0].roles[0].org },
   };
-  const styles = source("style.css")
+  const styles = (source("style.css") + source("metal.css"))
+    .replace("archivo-poster.woff2", data("archivo-poster.woff2", "font/woff2"))
+    .replace("archivo-text.woff2", data("archivo-text.woff2", "font/woff2"))
     .replace("julio-x.jpg", data("julio-x.jpg", "image/jpeg"))
     .replace(/url\("([\w/-]+\.png)"\)/g, (_, file) => `url("${data(file, "image/png")}")`)
     .replace("vt323.woff2", data("vt323.woff2", "font/woff2"))
     .replace("jersey10.ttf", data("jersey10.ttf", "font/ttf"));
   const scene = ["art/pixels.js", "art/masthead.js", "art/desk.js", "art/frog.js",
     "art/hopper.js", "art/stars.js", "art/cursor.js", "sounds.js", "previews.js", "chat.js", "lately.js",
-    "homepage.js", "night.js"]
+    "homepage.js", "night.js",
+    "metal/fracture.js", "metal/snapshot.js", "metal/shaders.js", "metal/mouth-shaders.js", "metal/gl.js", "metal/lettering.js",
+    "metal/mouth.js", "metal/beat.js", "metal/grill.js", "metal/world.js", "metal/smash.js"]
     .map(source).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -182,6 +202,10 @@ export function render() {
 </head>
 <body>
   <canvas aria-hidden="true"></canvas>
+  <button id="hammer" type="button" aria-label="Hammer" aria-pressed="false" data-command="PUT IT DOWN" hidden>
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" shape-rendering="crispEdges"></svg>
+  </button>
+  <output id="damage" class="sr"></output>
   <button id="sound" type="button" aria-label="Sound effects" aria-pressed="true" hidden>
     <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" shape-rendering="crispEdges">
       <path fill="#211538" d="M1 8h4V6h3V4h3V2h3v20h-3v-2H8v-2H5v-2H1z"/>
@@ -266,9 +290,11 @@ export function render() {
       <p>It’s <time></time> here.</p>
     </dialog>
   </footer>
+  ${metalSide()}
   <script type="module">${scene}
-setupSounds("${data("mouse-click.wav", "audio/wav")}");
-setupChat(${JSON.stringify(SITE.messages)});</script>
+const sound = setupSounds("${data("mouse-click.wav", "audio/wav")}");
+setupChat(${JSON.stringify(SITE.messages)});
+setupMetal(sound);</script>
 </body>
 </html>`;
 }

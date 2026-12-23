@@ -39,7 +39,7 @@ def sample(page):
 
 def point_at_title(page, x, y):
     # Coordinates on the 330 by 104 fire grid, relative to the centre of the name.
-    box = page.locator("h1").bounding_box()
+    box = page.locator("main h1").bounding_box()
     scale = box["height"] / 104
     page.mouse.move(round(box["x"] + box["width"] / 2 + x * scale), round(box["y"] + y * scale))
 
@@ -645,6 +645,8 @@ def check_sounds(browser):
     chat = page.locator(".chat")
     assert sound.get_attribute("aria-pressed") == "true"
     page.keyboard.press("Tab")
+    assert page.locator("#hammer:focus-visible").count() == 1
+    page.keyboard.press("Tab")
     assert sound.evaluate("button => button.matches(':focus-visible')")
     assert page.evaluate("!window.mixer && !clicks.length")
     chat.tap()
@@ -680,8 +682,94 @@ def check_sounds(browser):
     page.close()
 
 
+def check_metal(browser):
+    # A small window keeps the shaders quick without a graphics card.
+    page = browser.new_page(viewport={"width": 600, "height": 400})
+    page.set_default_timeout(20000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(SITE)
+    page.wait_for_selector("body.ready", state="attached")
+    hammer = page.locator("#hammer")
+    side = page.locator("#chrome")
+    teeth = side.locator(".grill button")
+    label = "text => document.querySelectorAll('.grill button')[7].getAttribute('aria-label') === text"
+    hammer.click()
+    page.keyboard.press("Escape")
+    assert not page.locator(".shield").count() and side.is_hidden()
+    hammer.click()
+    # A phone's address bar resizes the window, and the hammer stays in hand.
+    page.set_viewport_size({"width": 600, "height": 440})
+    page.wait_for_function("document.querySelector('#metal').height === 440")
+    assert page.locator(".shield").count() == 1
+    for line in ["Cracked. Two more hits.", "Badly cracked. One more hit."]:
+        page.mouse.click(290, 200)
+        page.wait_for_function("text => document.querySelector('#damage').value === text", arg=line)
+    page.mouse.click(290, 200)
+    page.wait_for_selector("body.broken", state="attached")
+    assert page.url.endswith("#chrome") and not page.locator("main").is_visible()
+    assert page.get_by_role("heading", name="Run your mouth").evaluate("h => document.activeElement === h")
+
+    assert teeth.count() == 32
+    page.wait_for_function(label, arg="Step 8, top, bare")
+    teeth.nth(7).focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function(label, arg="Step 8, top, chrome hat")
+    # A blow between two teeth still lands on one of them.
+    assert page.evaluate("""() => {
+      const [a, b] = [...document.querySelectorAll('.grill button')].slice(8).map(el => el.getBoundingClientRect());
+      return Math.abs(a.right - b.left) < 2;
+    }""")
+    jaw = page.get_by_role("slider", name="Jaw")
+    jaw.focus()
+    for _ in range(9):
+        page.keyboard.press("ArrowUp")
+    assert jaw.get_attribute("aria-valuenow") == "0"
+    page.get_by_role("button", name="Knock them all out").click()
+    page.wait_for_function("[...document.querySelectorAll('.grill button')].every(b => b.getAttribute('aria-label').endsWith('bare'))")
+    # A new grill arrives whole, even while the old one is still being knocked out.
+    page.evaluate("""() => {
+      const [fresh, bare] = document.querySelectorAll('.tools button');
+      fresh.click(); bare.click(); fresh.click();
+    }""")
+    page.wait_for_timeout(500)
+    assert teeth.evaluate_all("all => all.filter(b => b.getAttribute('aria-label').endsWith('bare')).length") == 17
+    side.locator(".repair").click()
+    page.wait_for_function("document.activeElement?.id === 'hammer'")
+    assert page.locator("main").is_visible() and side.is_hidden() and "#" not in page.url
+    page.go_forward()
+    page.wait_for_selector("body.broken", state="attached")
+    page.go_back()
+    page.wait_for_selector("body:not(.broken)", state="attached")
+
+    # Without motion one hit opens it, and a direct visit works too.
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_function("document.activeElement?.id === 'hammer'")
+    hammer.click()
+    page.mouse.click(290, 200)
+    page.wait_for_selector("body.broken", state="attached")
+    page.reload()
+    page.wait_for_selector("body.broken.ready", state="attached")
+    page.wait_for_function(label, arg="Step 8, top, bare")
+    teeth.nth(7).click()
+    page.wait_for_function(label, arg="Step 8, top, chrome hat")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_function("document.querySelector('.grill button').getBoundingClientRect().right > 0 && document.querySelector('#metal').width === 390")
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+    assert teeth.evaluate_all("""all => all.every(el => {
+      const box = el.getBoundingClientRect();
+      return box.left > -8 && box.right < innerWidth + 8 && box.width > 15 && box.height > 44;
+    })""")
+    side.locator(".repair").click()
+    page.wait_for_function("document.activeElement?.id === 'hammer'")
+    assert page.locator("main").is_visible()
+    assert not errors, errors
+    page.close()
+
+
 def verify(browser):
     check_sounds(browser)
+    check_metal(browser)
     check_homepage(browser)
     check_lately(browser)
     check_chat(browser)
@@ -717,7 +805,7 @@ def verify(browser):
     page.locator(".photo").hover()
     assert page.locator(".portrait").first.is_visible()
     page.mouse.move(14, 14)
-    page.locator("h1").click()
+    page.locator("main h1").click()
     page.mouse.move(14, 14)
     running = sample(page)
     page.wait_for_timeout(350)
@@ -849,7 +937,7 @@ def verify(browser):
     assert icon_frames(phone) == [0] * 15  # The second heading GIF is hidden on phones.
     phone.emulate_media(reduced_motion="no-preference")
     phone.wait_for_selector("body.playing", state="attached")
-    phone.locator("h1").tap()
+    phone.locator("main h1").tap()
     assert phone.locator("body.playing").count() == 1
     phone.wait_for_timeout(240)
     assert all(icon_frames(phone))

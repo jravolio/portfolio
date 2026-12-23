@@ -6,7 +6,7 @@ import { render } from "./render.mjs";
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/index.html", render());
 for (const [file, bytes] of Object.entries(icons())) writeFileSync("dist/" + file, bytes);
-for (const font of ["jersey10", "vt323"]) {
+for (const font of ["jersey10", "vt323", "archivo"]) {
   const file = font + "-OFL.txt";
   copyFileSync("src/assets/" + file, "dist/" + file);
 }

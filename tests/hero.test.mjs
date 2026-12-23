@@ -63,7 +63,7 @@ test("the complete introduction and destinations are readable before animation s
   assert.equal(html.match(/<canvas/g)?.length, 1);
   assert.match(html, /<canvas aria-hidden="true"/);
   assert.doesNotMatch(welcome, /data-cursor=|<hr\b/);
-  const footer = rest.split("<footer>")[1];
+  const footer = rest.split("<footer>")[1].split("</footer>")[0];
   assert.deepEqual([...footer.matchAll(/data-cursor="(\w+)"/g)].map(m => m[1]), ["terminal", "d20", "rio"]);
   assert.equal(urls(footer).at(-1), SITE.source);
   for (const url of urls(footer).filter(url => url.startsWith("#"))) assert.ok(html.includes('id="' + url.slice(1) + '"'));

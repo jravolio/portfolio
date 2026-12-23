@@ -71,7 +71,7 @@ function run(view, heading, studio, parade, wordmark, skull) {
     prompt = text;
     if (reduceMotion) paint();
   }
-  for (const link of document.querySelectorAll("a, .studio button")) {
+  for (const link of document.querySelectorAll("a, .studio button, #hammer")) {
     const show = () => showPrompt(link.getAttribute("data-command") || link.textContent.trim().toUpperCase());
     const reset = () => showPrompt("");
     link.addEventListener("pointerenter", () => { if (fine.matches) show(); });
@@ -81,7 +81,10 @@ function run(view, heading, studio, parade, wordmark, skull) {
   }
 
   const clearings = document.querySelectorAll(".intro, .studio, .planets, #experience, #lately, .parade, .works, .badges, .webring");
+  // The metal side covers the page, so the desk rests until it returns.
+  const away = () => document.body.classList.contains("broken");
   function layout() {
+    if (away()) return;
     const bounds = surface.getBoundingClientRect();
     const relative = (element) => {
       const r = element.getBoundingClientRect();
@@ -107,6 +110,8 @@ function run(view, heading, studio, parade, wordmark, skull) {
   }
 
   function paint(dt = 0) {
+    // A visit that starts on the metal side has no layout yet.
+    if (away() || !drawStars) return;
     view.clearRect(0, 0, surface.width, surface.height);
     // Keep a single viewport-sized backing store, including when every log is open.
     const scroll = window.scrollY;

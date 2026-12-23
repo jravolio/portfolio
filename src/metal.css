@@ -1,0 +1,115 @@
+
+@font-face {
+  font-family: "Archivo Poster";
+  src: url("archivo-poster.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 700;
+  font-display: block;
+}
+
+@font-face {
+  font-family: Archivo;
+  src: url("archivo-text.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+#hammer {
+  position: fixed;
+  z-index: 2;
+  top: max(12px, env(safe-area-inset-top));
+  right: calc(max(16px, env(safe-area-inset-right)) + 52px);
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+}
+#hammer svg { display: block; overflow: visible; filter: drop-shadow(2px 2px #24143d) }
+#hammer[aria-pressed="true"] svg { opacity: .3 }
+.playing #hammer svg { transform-origin: 90% 90%; transition: transform 140ms cubic-bezier(.23, 1, .32, 1) }
+@media (hover: hover) and (pointer: fine) {
+  #hammer:hover svg { filter: brightness(1.2) drop-shadow(2px 2px #5d3981) }
+  .playing #hammer:hover svg { transform: rotate(14deg) }
+}
+.playing #hammer:active svg { transform: rotate(-16deg); transition-duration: 50ms }
+
+.shield { position: fixed; inset: 0; z-index: 1; touch-action: pan-y }
+.shield:focus-visible { outline-offset: -8px }
+.mallet {
+  position: fixed;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  overflow: visible;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+.mallet, .pointer[data-shape="hammer"] { scale: 2.6; margin: -26px 0 0 -6px; transform-origin: 20px 20px }
+.cracked { overflow: hidden; scrollbar-gutter: stable }
+
+#metal { z-index: 1 }
+#damage { top: 0; left: 0; width: 1px; overflow: hidden }
+body.broken { overflow: hidden; background: #050102; text-shadow: none }
+#chrome {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  color: #d9cdd0;
+  font: italic 400 17px/1.45 Archivo, Helvetica, sans-serif;
+  text-shadow: 0 0 6px #050102, 0 0 14px #050102, 0 0 28px #050102;
+}
+#chrome button { position: static; font: inherit; text-shadow: inherit }
+.grill { touch-action: none }
+#chrome .grill button { position: absolute; top: 0; left: 0; border-radius: 12px }
+#chrome :is(.grill button, .jaw):focus-visible { outline: 2px solid #f6eef0; outline-offset: 3px }
+.jaw {
+  position: absolute;
+  top: 0;
+  left: 26%;
+  width: 48%;
+  height: 96px;
+  border-radius: 48px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+#chrome .liner { position: absolute; bottom: 32px; left: 32px; max-width: 30ch }
+#chrome .liner p + p { margin-top: 8px }
+#chrome .liner span { white-space: nowrap }
+#chrome b { font-weight: 600 }
+.chrome { color: #f6eef0 }
+.ice { color: #b9cfe8 }
+.gold { color: #e8b457 }
+.blood { color: #ff5a5f }
+.tools { position: absolute; right: 32px; bottom: 24px; display: flex; flex-direction: column; align-items: flex-end }
+#chrome .tools button {
+  color: #f6eef0;
+  line-height: 40px;
+  text-decoration: underline;
+  text-decoration-color: #a1303f;
+  text-underline-offset: 6px;
+}
+@media (hover: hover) and (pointer: fine) {
+  #chrome .tools button:hover { text-decoration-color: currentColor }
+}
+#chrome .tools button:focus-visible { outline: 2px solid #f6eef0; outline-offset: 2px }
+@media (max-width: 1060px) {
+  #hammer { position: absolute; top: 0; right: 44px }
+  .broken :is(#hammer, #sound) { position: fixed }
+  #hammer svg { width: 24px; height: 24px; margin: auto }
+}
+@media (max-height: 560px) {
+  #chrome { font-size: 14px }
+  #chrome .liner { bottom: 16px; left: 16px; max-width: 21ch }
+  .tools { right: 16px; bottom: 8px }
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  #chrome .liner { right: 20px; bottom: 156px; left: 20px; max-width: none }
+  .tools { right: auto; bottom: 16px; left: 20px; align-items: flex-start }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .broken #chrome :is(.liner, .tools) { animation: surface 700ms cubic-bezier(.23, 1, .32, 1) 2.2s both }
+}
+@keyframes surface { from { opacity: 0 } }

@@ -2,7 +2,13 @@
 /** @param {string} recording */
 function setupSounds(recording) {
   const toggle = document.querySelector("#sound");
-  if (!(toggle instanceof window.HTMLButtonElement) || !window.AudioContext) return;
+  const desk = {
+    muted: () => true,
+    onchange() { /* The metal side follows the speaker. */ },
+    /** @returns {Promise<{context: AudioContext, out: AudioNode} | null>} */
+    open: async () => null,
+  };
+  if (!(toggle instanceof window.HTMLButtonElement) || !window.AudioContext) return desk;
 
   const key = "star-atlas-muted";
   let muted = false;
@@ -19,11 +25,25 @@ function setupSounds(recording) {
   let pressedAt = 0;
   // The release starts 80 ms into the recording. A real mouse controls the gap.
   const release = .08;
+  const wake = async () => {
+    const context = audio ??= new window.AudioContext({ latencyHint: "interactive" });
+    if (context.state !== "running") await context.resume();
+    return context;
+  };
+  desk.muted = () => muted;
+  desk.open = async () => {
+    if (muted) return null;
+    try {
+      const context = await wake();
+      return { context, out: context.destination };
+    } catch {
+      return null;
+    }
+  };
   const play = async (part = "click") => {
     if (muted || document.hidden) return;
     try {
-      const context = audio ??= new window.AudioContext({ latencyHint: "interactive" });
-      if (context.state !== "running") await context.resume();
+      const context = await wake();
       sample ??= context.decodeAudioData(Uint8Array.from(window.atob(recording.split(",")[1]), c => c.charCodeAt(0)).buffer);
       const buffer = await sample;
       if (muted || document.hidden) return;
@@ -54,6 +74,7 @@ function setupSounds(recording) {
     try { window.localStorage.setItem(key, String(muted)); } catch { /* Keep this visit's setting. */ }
     if (muted) silence();
     else play();
+    desk.onchange();
   };
   document.addEventListener("visibilitychange", () => { if (document.hidden) silence(); });
 
@@ -74,4 +95,5 @@ function setupSounds(recording) {
     mousePress = false;
   });
   document.querySelector("dialog")?.addEventListener("cancel", () => play());
+  return desk;
 }

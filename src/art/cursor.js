@@ -50,6 +50,29 @@ const wand = [
   "...............kkk"
 ];
 
+const hammerSprite = [
+  "..........kkkk",
+  "........kkaaaak",
+  ".......kaabbbbk",
+  "......kwabccck",
+  ".....kwaabccck",
+  "....kwaabbcck",
+  "..kkwaabbccdk",
+  ".kwbbabbccdk",
+  "kwwabcbccduvk",
+  ".kaaacdcdktuvk",
+  "..kaabdkk.ktuvk",
+  "...kbbck...ktuvk",
+  "....kcck....ktuvk",
+  ".....kk......ktuvk",
+  "..............ktusk",
+  "...............kyosk",
+  "................kyosk",
+  ".................kyosk",
+  "..................kyok",
+  "...................kk"
+];
+
 const terminal = [
   "..kkkkkkkkkkkkkkkk",
   ".kwwwwwwwwwwwwwwttkk",
@@ -268,7 +291,7 @@ function setupCursor(fine, reduced, move) {
   function change(next) {
     cancelAnimationFrame(frame);
     const from = current;
-    const target = next === "d20" ? rollDie() : { terminal, rio, arrow, wand }[next];
+    const target = next === "d20" ? rollDie() : { terminal, rio, arrow, wand, hammer: hammerSprite }[next];
     const entering = next !== "arrow" && next !== "wand";
     const switchingWand = next === "wand" || mode === "wand";
     const duration = entering ? 270 : !mode ? 0 : switchingWand ? 100 : 145;

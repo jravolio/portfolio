@@ -1,0 +1,361 @@
+/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite */
+/** @param {ReturnType<typeof setupSounds>} sound */
+function setupMetal(sound) {
+  const hammer = /** @type {HTMLButtonElement} */ (document.querySelector("#hammer"));
+  const side = /** @type {HTMLElement} */ (document.querySelector("#chrome"));
+  const status = /** @type {HTMLOutputElement} */ (document.querySelector("#damage"));
+  const scene = /** @type {HTMLCanvasElement} */ (document.querySelector("canvas"));
+  const page = /** @type {HTMLElement[]} */ ([document.querySelector("main"), document.querySelector("footer"), scene]);
+  if (!("WebGL2RenderingContext" in window)) return;
+  hammer.hidden = false;
+  paintPointer(hammer.querySelector("svg"), hammerSprite);
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const canvas = document.createElement("canvas");
+  canvas.id = "metal";
+  canvas.setAttribute("aria-hidden", "true");
+  const shield = document.createElement("button");
+  shield.className = "shield";
+  shield.type = "button";
+  shield.setAttribute("aria-label", "Hit the page");
+  shield.dataset.cursor = "hammer";
+
+  /** @type {ReturnType<typeof makeWorld>} */
+  let world = null;
+  /** @type {ReturnType<typeof makeGrill> | undefined} */
+  let grill;
+  /** @type {ReturnType<typeof makeBooth> | undefined} */
+  let booth;
+  /** @type {Promise<HTMLCanvasElement> | undefined} */
+  let photo;
+  /** @type {{points: [number, number][], loose: boolean, start: number}[]} */
+  let shards = [];
+  let mode = "whole", hits = 0, scroll = 0, blast = 0, busy = false;
+  let request = 0, last = 0, rewind = 0, silence = 0, wide = 0;
+
+  function prepare() {
+    if (world) return true;
+    side.before(canvas);
+    wide = document.documentElement.clientWidth;
+    try { world = makeWorld(canvas); } catch (error) { window.console.error(error); }
+    if (world) {
+      grill = makeGrill(side, world, {
+        swing, still: () => reduced.matches, booth: () => sound.muted() ? undefined : booth,
+        say: text => { status.value = text; }, redraw: () => { if (reduced.matches) tick(0); },
+      });
+      // The engraving needs its typeface.
+      document.fonts.load("italic 700 20px 'Archivo Poster'").then(() => { world?.engrave(); if (reduced.matches) run(); });
+      return true;
+    }
+    canvas.remove();
+    hammer.hidden = true;
+    return false;
+  }
+
+  /** A classic scrollbar leaves with the page and comes back with it. */
+  function measure() {
+    if (wide === document.documentElement.clientWidth) return;
+    wide = document.documentElement.clientWidth;
+    world?.resize();
+  }
+
+  function loop(now) {
+    request = requestAnimationFrame(loop);
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    tick(dt);
+  }
+  function tick(dt) {
+    if (!world) return;
+    const { state } = world;
+    if (mode === "broken") {
+      // Muted, the teeth keep time on their own.
+      silence += dt;
+      grill?.advance(dt, booth?.position() ?? silence / sixteenth);
+    }
+    if (mode === "mending") {
+      rewind = Math.min(1, rewind + dt / 1.05);
+      state.clock = blast + 2.3 * (1 - rewind) ** 2;
+      state.strain = 1 - rewind ** 6;
+      if (rewind === 1) return settle();
+    } else state.clock += dt;
+    if (mode === "broken" && state.clock > blast + 3.4 && shards.length) world.fit([], [0, 0]);
+    world.advance(dt);
+    world.paint();
+  }
+  function run() {
+    cancelAnimationFrame(request);
+    if (document.hidden || mode === "whole" || (mode === "armed" && !hits)) return;
+    if (reduced.matches) {
+      if (mode === "mending") settle();
+      else tick(0);
+      return;
+    }
+    last = window.performance.now();
+    request = requestAnimationFrame(loop);
+  }
+
+  function shoot() {
+    photo = photographPage(scene);
+    photo.catch(() => { /* The first hit reports a missing picture. */ });
+  }
+
+  async function listen() {
+    const desk = await sound.open();
+    if (desk && world) booth ??= makeBooth(desk, world.teeth);
+  }
+  /** @param {number} delay */
+  async function drop(delay) {
+    await listen();
+    if (mode === "broken" && !sound.muted()) booth?.start(delay);
+  }
+
+  function arm() {
+    if (!prepare()) return;
+    mode = "armed";
+    hits = 0;
+    shards = [];
+    hammer.setAttribute("aria-pressed", "true");
+    document.body.append(shield);
+    status.value = "Hammer ready. Hit the page three times.";
+    if (!reduced.matches) shoot();
+    listen();
+  }
+
+  function disarm() {
+    mode = "whole";
+    hits = 0;
+    shards = [];
+    hammer.setAttribute("aria-pressed", "false");
+    document.documentElement.classList.remove("cracked");
+    shield.remove();
+    cancelAnimationFrame(request);
+    if (world) {
+      world.fit([], [0, 0]);
+      world.state.full = false;
+      world.paint();
+    }
+  }
+
+  function swing(x, y, mouse) {
+    const mallet = mouse && document.querySelector(".pointer");
+    const tool = mallet || document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    if (!mallet) {
+      tool.setAttribute("class", "mallet");
+      tool.setAttribute("viewBox", "0 0 24 24");
+      paintPointer(tool, hammerSprite);
+      /** @type {SVGElement} */ (tool).style.translate = `${x - 1}px ${y - 1}px`;
+      document.body.append(tool);
+    }
+    const blow = tool.animate([
+      { rotate: "0deg" }, { rotate: "52deg", offset: .34, easing: "cubic-bezier(.6,0,.9,.4)" },
+      { rotate: "-14deg", offset: .56 }, { rotate: "0deg" },
+    ], { duration: 220, easing: "ease-out" });
+    if (!mallet) blow.onfinish = () => tool.remove();
+  }
+
+  function shake(force) {
+    const frames = Array.from({ length: 7 }, (_, i) => {
+      const left = force * (1 - i / 6) ** 1.5;
+      return { transform: `translate(${(Math.random() - .5) * left}px, ${(Math.random() - .5) * left}px)` };
+    });
+    for (const part of mode === "broken" ? [canvas] : [...page, canvas]) part.animate(frames, { duration: 190 + force * 6 });
+  }
+
+  async function strike(x, y, mouse) {
+    if (mode !== "armed" || busy || !world) return;
+    if (reduced.matches) return open(true);
+    busy = true;
+    swing(x, y, mouse);
+    if (!photo) shoot();
+    const impact = new Promise(resolve => window.setTimeout(resolve, 118));
+    let picture = null;
+    try { [picture] = await Promise.all([photo, impact]); } catch { await impact; }
+    busy = false;
+    if (mode !== "armed") return;
+    if (!picture) return open(true);
+    if (!hits) {
+      world.glaze(picture);
+      world.state.clock = 0;
+      const h = window.innerHeight;
+      shards = [{ points: [[0, 0], [wide, 0], [wide, h], [0, h]], loose: false, start: 1e6 }];
+      document.documentElement.classList.add("cracked");
+    }
+    hits++;
+    const size = Math.max(.6, Math.min(1.35, Math.min(window.innerWidth, window.innerHeight) / 760));
+    const all = Math.hypot(window.innerWidth, window.innerHeight);
+    const force = [
+      { reach: 240 * size, spokes: 9, rings: 3 }, { reach: 400 * size, spokes: 11, rings: 4 },
+      { reach: all, spokes: 15, rings: 7 },
+    ][hits - 1];
+    shards = breakGlass(shards, [x, y], force);
+    const { state } = world;
+    const now = state.clock;
+    for (const shard of shards) {
+      const [cx, cy] = shardCentre(shard.points);
+      const distance = Math.hypot(cx - x, cy - y);
+      if (hits === 3) {
+        shard.loose = true;
+        if (shard.start > now) shard.start = now + .05 + distance / 5200 + Math.random() * .05;
+      } else if (distance < 34 * hits * size && shard.start > now) shard.start = now + Math.random() * .12;
+    }
+    world.fit(shards, [x, y]);
+    state.strain = 1;
+    world.drip(x, y, 1.6);
+    shake(6 + hits * 7);
+    if (!sound.muted()) booth?.smash(hits);
+    status.value = ["Cracked. Two more hits.", "Badly cracked. One more hit.", ""][hits - 1];
+    if (hits === 3) open(false);
+    else if (hits === 1) run();
+  }
+
+  /** @param {boolean} still Skip the flying glass. */
+  function open(still) {
+    if (!world) return;
+    const { state } = world;
+    scroll = window.scrollY;
+    mode = "broken";
+    blast = state.clock;
+    // The browser saves the old scroll position with the entry it leaves.
+    if (window.location.hash !== "#chrome") window.history.pushState({ metal: true }, "", "#chrome");
+    shield.remove();
+    hammer.setAttribute("aria-pressed", "false");
+    hammer.setAttribute("aria-label", "Put the site back together");
+    for (const part of page) part.hidden = true;
+    side.hidden = false;
+    document.body.classList.add("broken");
+    document.documentElement.classList.remove("cracked");
+    window.scrollTo(0, 0);
+    measure();
+    state.full = true;
+    silence = -1.05;
+    grill?.enter();
+    if (still) shards = [];
+    side.querySelector("h1")?.focus({ preventScroll: true });
+    status.value = "The page shattered. You are on the metal side.";
+    if (!sound.muted()) drop(1.05);
+    if (still) canvas.animate({ opacity: [0, 1] }, 200);
+    run();
+  }
+
+  function mend() {
+    if (mode !== "broken" || !world) return;
+    booth?.stop();
+    grill?.letGo();
+    document.body.classList.remove("broken");
+    side.hidden = true;
+    for (const part of page) part.hidden = false;
+    window.scrollTo(0, scroll);
+    measure();
+    hammer.setAttribute("aria-label", "Hammer");
+    if (reduced.matches || !shards.length) {
+      canvas.animate({ opacity: [1, 0] }, { duration: 200 }).onfinish = settle;
+      return;
+    }
+    mode = "mending";
+    rewind = 0;
+    for (const shard of shards) if (shard.start < blast) shard.start = blast + Math.random() * .2;
+    world.fit(shards, [window.innerWidth / 2, window.innerHeight / 2]);
+    run();
+  }
+  function settle() {
+    if (!world) return;
+    disarm();
+    status.value = "The site is back together.";
+    hammer.focus({ preventScroll: true });
+  }
+
+  hammer.onclick = () => {
+    if (mode === "whole") {
+      arm();
+      shield.focus({ preventScroll: true });
+    } else if (mode === "armed") disarm();
+    else if (mode === "broken") {
+      if (window.history.state?.metal) window.history.back();
+      else {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        mend();
+      }
+    }
+  };
+  side.querySelector(".repair")?.addEventListener("click", () => hammer.click());
+  /** A mouse hits on the way down and a finger on a tap. Keyboards land around the middle. @param {HTMLElement} target @param {(x: number, y: number, mouse: boolean) => void} blow */
+  function hittable(target, blow) {
+    // Safari's clicks do not say which pointer made them.
+    let finger = false;
+    target.addEventListener("pointerdown", event => {
+      finger = event.pointerType !== "mouse";
+      if (event.pointerType === "mouse" && event.button === 0) blow(event.clientX, event.clientY, true);
+    });
+    target.addEventListener("click", event => {
+      const box = target.getBoundingClientRect();
+      const about = (from, size) => from + size * (.35 + Math.random() * .3);
+      if (!event.detail) blow(about(box.x, box.width), about(box.y, box.height), false);
+      else if (finger) blow(event.clientX, event.clientY, false);
+    });
+  }
+  hittable(shield, strike);
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && mode === "armed") disarm(); });
+  window.addEventListener("popstate", () => {
+    if (window.location.hash === "#chrome") visit();
+    else mend();
+  });
+  window.addEventListener("pointermove", event => {
+    if (!world || mode !== "broken") return;
+    const { pointer } = world;
+    if (event.pointerType !== "mouse") pointer.px = -1e4;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    if (pointer.px < -1e3) { pointer.px = pointer.x; pointer.py = pointer.y; }
+  });
+  let settleScroll = 0;
+  window.addEventListener("scroll", () => {
+    if (mode === "armed" && !hits) {
+      photo = undefined;
+      window.clearTimeout(settleScroll);
+      settleScroll = window.setTimeout(() => { if (mode === "armed" && !hits && !photo && !reduced.matches) shoot(); }, 140);
+    }
+  }, { passive: true });
+  let refit = 0;
+  window.addEventListener("resize", () => {
+    if (!world) return;
+    window.clearTimeout(refit);
+    refit = window.setTimeout(() => {
+      if (!world) return;
+      wide = document.documentElement.clientWidth;
+      world.resize();
+      // A phone's address bar resizes the window while its visitor picks a spot.
+      if (mode === "armed" && !hits) {
+        if (!reduced.matches) shoot();
+        return;
+      }
+      if (mode === "armed") disarm();
+      shards = [];
+      world.fit([], [0, 0]);
+      if (mode === "broken") { grill?.place(); run(); }
+    }, 120);
+  });
+  document.addEventListener("visibilitychange", () => {
+    run();
+    if (document.hidden) booth?.stop();
+    else if (mode === "broken" && !sound.muted()) booth?.start(.1);
+  });
+  reduced.addEventListener("change", run);
+  canvas.addEventListener("webglcontextlost", () => {
+    if (mode === "broken") mend();
+    disarm();
+    hammer.hidden = true;
+  });
+  sound.onchange = () => {
+    if (mode === "armed" && !sound.muted()) listen();
+    if (mode !== "broken") return;
+    if (sound.muted()) booth?.stop();
+    else drop(.05);
+  };
+
+  function visit() {
+    if (mode !== "whole" || !prepare()) return;
+    open(true);
+  }
+  if (window.location.hash === "#chrome") visit();
+}

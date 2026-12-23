@@ -9,7 +9,7 @@ const local = process.argv.includes("--local");
 const files = new Map([
   ["index.html","text/html"], ["sitemap.xml","application/xml"], ["robots.txt","text/plain"],
   ["jersey10-OFL.txt","text/plain"], ["vt323-OFL.txt","text/plain"],
-  ["favicon.ico","image/x-icon"], ["apple-touch-icon.png","image/png"],
+  ["favicon.ico","image/x-icon"], ["apple-touch-icon.png","image/png"], ["archivo-OFL.txt","text/plain"],
 ].map(([name, type]) => ["/" + name, {type, bytes: readFileSync(new URL("../dist/" + name, import.meta.url))}]));
 
 const server = createServer((req, res) => {
