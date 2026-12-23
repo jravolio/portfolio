@@ -19,10 +19,29 @@ body {
   --paper: #fff3dc;
   --display: 400 1em/.96 Jersey, monospace;
   color: #e3dfee;
-  background: #030310 url("atlas/stars.png") top center / 340px repeat;
+  background-color: #030310;
+  background-size: 192px;
   font: 24px/1.22 VT323, monospace;
   text-shadow: 0 1px 3px #030310, 0 0 5px #030310;
   -webkit-font-smoothing: antialiased;
+}
+
+body, .papers button { background-image: url("atlas/wallpaper-arcane.png") }
+body[data-paper="dungeon"], .papers [data-paper="dungeon"] { background-image: url("atlas/wallpaper-dungeon.png") }
+body[data-paper="pond"], .papers [data-paper="pond"] { background-image: url("atlas/wallpaper-pond.png") }
+body[data-paper="space"], .papers [data-paper="space"] { background-image: url("atlas/wallpaper-space.png") }
+
+/* One bordered table in the middle of the wallpaper. The canvas paints over it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(100vw, 960px);
+  background: #05040f;
+  border: 0 ridge #a58ce6;
+  border-width: 0 6px;
 }
 
 canvas {
@@ -35,7 +54,7 @@ canvas {
 
 main, footer {
   position: relative;
-  width: min(94vw, 940px);
+  width: min(96vw, 948px);
   margin: auto;
   container-type: inline-size;
 }
@@ -122,6 +141,28 @@ button {
   #sound { position: absolute; top: 0; right: 0 }
   #sound svg { width: 24px; height: 24px; margin: auto }
 }
+.ticker {
+  position: relative;
+  display: flex;
+  margin-top: 12px;
+  height: 40px;
+  overflow: hidden;
+  border: 3px inset #6c5a9e;
+  background: #140309;
+  color: #ffab2e;
+  font: 400 40px/32px Jersey, monospace;
+  text-shadow: none;
+  white-space: pre;
+}
+.ticker span { flex: none }
+.playing .ticker span { animation: ticker 28s steps(560) infinite }
+@keyframes ticker { to { transform: translateX(-100%) } }
+.ticker::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(#14030966 0 2px, transparent 2px 4px);
+}
 .shift {
   position: relative;
   display: grid;
@@ -129,7 +170,7 @@ button {
   align-items: center;
   gap: clamp(20px, 4vw, 48px);
   width: min(92%, 824px);
-  margin: 40px auto 0;
+  margin: 32px auto 0;
 }
 figcaption {
   text-align: center;
@@ -292,13 +333,13 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
   image-rendering: pixelated;
 }
 .plane { position: absolute; inset: 0; overflow: hidden }
-.strip img {
+:is(.strip, .badge, .new) img {
   position: absolute;
   inset: 0 auto auto 0;
   width: calc(100% * var(--frames));
   height: 100%;
 }
-.playing .strip img { animation: frames var(--loop) steps(var(--frames)) infinite }
+.playing :is(.strip, .badge, .new) img { animation: frames var(--loop) steps(var(--frames)) infinite }
 @keyframes frames { to { transform: translateX(-100%) } }
 .planets :is(a, button):focus-visible { color: white }
 @media (hover: hover) and (pointer: fine) {
@@ -320,22 +361,34 @@ a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: tr
 .playing .planets :is(a, button):active .strip { transform: scale(.95) }
 
 #experience, #lately { width: min(94%, 812px); margin: 96px auto 0 }
-.sparkles { text-align: center; font-size: clamp(36px, 12cqw, 68px); margin-bottom: 56px }
-.sparkles::before, .sparkles::after {
-  content: "";
-  display: inline-block;
-  vertical-align: middle;
-  width: .56em;
-  aspect-ratio: 1;
-  background: var(--gold);
-  margin: 0 .45em .13em;
-  clip-path: polygon(43% 0,57% 0,57% 26%,74% 26%,74% 43%,100% 43%,100% 57%,74% 57%,74% 74%,57% 74%,57% 100%,43% 100%,43% 74%,26% 74%,26% 57%,0 57%,0 43%,26% 43%,26% 26%,43% 26%);
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  font-size: clamp(36px, 12cqw, 68px);
+  margin-bottom: 56px;
 }
-.playing .sparkles::before, .playing .sparkles::after { animation: sparkle 3.2s steps(4) infinite }
-.playing .sparkles::after { animation-delay: -1.6s }
-@keyframes sparkle {
-  0%, 40%, 100% { transform: scale(1) }
-  20% { transform: scale(.56); opacity: .6 }
+.banner .strip { flex: none; width: 104px }
+.banner .strip:last-child { scale: -1 1 }
+.wave { display: inline-flex; white-space: pre }
+.wave i { font-style: normal }
+.playing .wave i { animation: wave 1.44s calc(var(--i) * -120ms) steps(6) infinite }
+@keyframes wave {
+  0%, 100% { transform: translateY(5px); color: #ffe330 }
+  25% { color: #ff8b3d }
+  50% { transform: translateY(-9px); color: #ff72db }
+  75% { color: #64efff }
+}
+.new {
+  --loop: .5s;
+  display: inline-block;
+  position: relative;
+  width: 74px;
+  height: 38px;
+  margin-left: 16px;
+  vertical-align: -4px;
+  image-rendering: pixelated;
 }
 article, .dispatch {
   display: grid;
@@ -395,14 +448,7 @@ details:not([open]) .opened, details[open] .closed { display: none }
 details p { margin-top: 8px; text-wrap: pretty }
 h4 { font-size: 29px; color: #ffcd89; margin-top: 24px }
 h4:first-of-type { margin-top: 12px }
-#latest-heading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-wrap: balance;
-  font-size: clamp(30px, 6.8cqw, 64px);
-}
-#latest-heading::before, #latest-heading::after { flex: none; margin-bottom: 0 }
+#latest-heading { font-size: min(6.6cqw, 54px) }
 #lately .dispatch {
   grid-template-columns: min(36%, 160px) minmax(0, 1fr);
   column-gap: 16px;
@@ -522,8 +568,119 @@ h4:first-of-type { margin-top: 12px }
 @media (max-width: 720px) {
   #posts { grid-template-columns: 1fr }
 }
-footer { text-align: center; padding: 80px 0 48px }
+.parade { height: 128px; margin-top: 64px; border-bottom: 4px solid #43853e }
+.works {
+  position: relative;
+  overflow: hidden;
+  margin-top: 72px;
+  padding: 40px 12px;
+  text-align: center;
+  font: var(--display);
+  font-size: 28px;
+  color: var(--gold);
+}
+.works::before, .works::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: calc(100% + 45.25px);
+  height: 24px;
+  border: solid #16101f;
+  border-width: 4px 0;
+  background: repeating-linear-gradient(-45deg, var(--gold) 0 16px, #16101f 16px 32px);
+}
+.works::before { top: 0 }
+.works::after { bottom: 0 }
+.playing .works::before, .playing .works::after { animation: hazard 1.2s steps(8) infinite }
+@keyframes hazard { to { transform: translateX(-45.25px) } }
+footer { text-align: center; padding: 48px 0 32px }
 .signature { width: min(100%, 688px); margin: 0 auto }
+.badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 176px));
+  justify-content: center;
+  gap: 12px;
+  width: 94%;
+  margin: 40px auto 0;
+  padding: 0;
+  list-style: none;
+}
+.badges li { container-type: inline-size }
+.badge {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  aspect-ratio: 88 / 31;
+  color: var(--paper);
+  font: 400 calc(100cqw * 20 / 176)/1.1 Jersey, monospace;
+  text-align: center;
+  text-decoration: none;
+  text-shadow: none;
+  image-rendering: pixelated;
+}
+.badge > span:last-child { position: relative; margin-left: 40% }
+#badge-rollsummary > span:last-child { margin: 0; align-self: start; padding-top: 6% }
+#badge-scout > span:last-child { margin: 0; align-self: end; padding: 0 4% 3%; text-align: right; text-transform: uppercase }
+#badge-sockpuppet > span:last-child, #badge-letter > span:last-child { margin-left: 46% }
+#badge-github { color: var(--lilac) }
+#badge-frog { color: #2f6b3a }
+#badge-rio { font-size: calc(100cqw * 40 / 176) }
+#badge-rio > span:last-child { margin: 0; padding: 0 0 8% 6%; text-align: left }
+.badge:focus-visible { outline-offset: 2px }
+@media (hover: hover) and (pointer: fine) {
+  .badge:hover { outline: 2px solid var(--gold); outline-offset: 2px }
+}
+.playing .badge { transition: transform 120ms cubic-bezier(.23, 1, .32, 1) }
+.playing .badge:active { transform: scale(.97) }
+.webring {
+  width: min(94%, 640px);
+  margin: 32px auto 0;
+  border: 5px ridge #a58ce6;
+  background: #1d1140;
+  padding: 16px;
+}
+.webring p { font: var(--display); font-size: 30px; color: var(--paper); margin-bottom: 4px }
+.webring a { display: inline-block; margin: 0 8px; line-height: 44px; color: #64efff; text-underline-offset: 4px }
+.webring a:hover { color: var(--paper) }
+.counter:not([hidden]), .papers:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+.odometer { display: flex; gap: 2px; padding: 2px; background: #6c5a9e }
+.odometer i {
+  width: 26px;
+  height: 40px;
+  overflow: hidden;
+  background: linear-gradient(#1c1430 25%, #0a0612 25%);
+  color: var(--gold);
+  font: 400 40px/40px Jersey, monospace;
+  text-shadow: none;
+}
+/* The strip holds two turns of the wheel, so a zero still goes all the way round. */
+.odometer i::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  display: block;
+  white-space: pre;
+  transform: translateY(calc((var(--digit) + 10) * -5%));
+}
+.playing .rolling i::before { animation: roll calc(600ms + var(--i) * 140ms) cubic-bezier(.23, 1, .32, 1) }
+@keyframes roll { from { transform: none } }
+.papers button {
+  position: static;
+  width: 48px;
+  height: 48px;
+  border: 3px outset #a58ce6;
+  background-size: 96px;
+  image-rendering: pixelated;
+}
+.papers button[aria-pressed="true"] { border: 3px inset var(--gold) }
+/* No wallpaper shows once the column fills the screen. */
+@media (width <= 1000px) { .papers:not([hidden]) { display: none } }
 .back { display: inline-block; margin-top: 40px; line-height: 44px; color: var(--lilac); text-underline-offset: 4px }
 .back:hover { color: var(--paper) }
 dialog {
@@ -548,7 +705,7 @@ dialog::backdrop { background: #030310cf }
   h1 { aspect-ratio: 4.6 / 1 }
   #nameplate { height: 21.74cqw }
   h2 { margin: 0 }
-  .shift { grid-template-columns: 1fr; gap: 24px; width: min(94%, 462px); margin-top: 28px }
+  .shift { grid-template-columns: 1fr; gap: 24px; width: min(94%, 462px); margin-top: 24px }
   .intro { text-align: center; font-size: clamp(20px, 5.75vw, 24px) }
   .intro h2 { font-size: clamp(22px, 7vw, 34px) }
   .chat { margin: auto; padding-right: 6px }
@@ -559,7 +716,13 @@ dialog::backdrop { background: #030310cf }
   figure { width: min(78%, 284px); justify-self: center }
   nav.planets { margin-top: 24px }
   #experience, #lately { margin-top: 72px }
-  .sparkles { margin-bottom: 40px }
+  body::before { border-width: 0 }
+  .banner { gap: 8px; margin-bottom: 40px }
+  .banner .strip { width: 64px }
+  #latest-heading .strip:last-child { display: none }
+  .parade { margin-top: 48px }
+  .works { margin-top: 48px; font-size: 24px }
+  .badges { grid-template-columns: repeat(2, minmax(0, 176px)) }
   article, .dispatch { grid-template-columns: 23% 1fr; align-items: center; gap: 12px }
   :is(article, .dispatch) > .strip { grid-row: 1; width: min(100%,96px); place-self: center end }
   #profile { display: block; width: fit-content; margin-left: 0 }
@@ -570,11 +733,8 @@ dialog::backdrop { background: #030310cf }
   .role + .role { margin-top: 12px }
   .story { margin-top: 12px }
   article + article, .dispatch + .dispatch { margin-top: 40px }
-  footer { padding: 56px 0 32px }
+  footer { padding: 40px 0 32px }
   dialog { min-height: 304px; background-size: 100% 100% }
-}
-@media (max-width: 600px) {
-  #latest-heading { font-size: 10cqw }
 }
 ::selection { color: #14112d; background: var(--gold) }
 

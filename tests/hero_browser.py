@@ -18,7 +18,8 @@ def sample(page):
         return new Uint32Array(pixels.buffer).reduce((a,b) => Math.imul(a,31) + b, 0);
       };
       return {
-        stars: hash("canvas", 0, 0, .13, 1),
+        stars: hash("main", 0, 0, .06, 900 / document.querySelector("main").offsetHeight),
+        margin: hash("canvas", 0, 0, .16, 1),
         fire: hash("h1", .22, 0, .56, .34),
         julio: hash("h1", .18, 0, .29, .38),
         avolio: hash("h1", .5, 0, .32, .38),
@@ -278,7 +279,7 @@ PROJECTS = ["Scout", "SockPuppet", "RollSummary"]
 def check_previews(page):
     images = set()
     for name in PROJECTS:
-        link = page.get_by_role("link", name=name, exact=True)
+        link = page.locator(".intro").get_by_role("link", name=name, exact=True)
         preview = link.locator(".preview")
         link.hover(timeout=2000)
         preview.wait_for(state="visible", timeout=1000)
@@ -301,7 +302,7 @@ def check_previews(page):
         page.mouse.move(14, 14)
     assert len(images) == 3
     for name in reversed(PROJECTS):
-        page.get_by_role("link", name=name, exact=True).hover(timeout=1000)
+        page.locator(".intro").get_by_role("link", name=name, exact=True).hover(timeout=1000)
         assert page.locator(".preview:visible").count() == 1
     page.mouse.move(14, 14)
     page.locator(".preview:visible").wait_for(state="hidden", timeout=1000)
@@ -330,6 +331,7 @@ def check_history(page, touch=False):
         }""")
     still = coverage()
     height = page.evaluate("document.body.scrollHeight")
+    closed = page.evaluate("document.querySelector('#experience').offsetHeight")
     assert page.locator("#experience article").count() == 5
     assert page.locator("#experience .role").count() == 6
     assert page.locator("#experience article > .strip").count() == 5
@@ -346,7 +348,7 @@ def check_history(page, touch=False):
           const sprite = getComputedStyle(el, '::before');
           return new DOMMatrixReadOnly(sprite.transform).m41 === -4 * el.clientWidth;
         }""")
-    assert page.evaluate("document.body.scrollHeight") > height * 2
+    assert page.evaluate("document.querySelector('#experience').offsetHeight") > closed * 2
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert page.evaluate("document.querySelector('canvas').height <= innerHeight * devicePixelRatio")
     for log in reversed(page.locator("details").all()):
@@ -357,7 +359,7 @@ def check_history(page, touch=False):
         activate(f'[data-cursor="{cursor}"]')
         assert page.url.endswith("#" + target)
         assert page.locator("#" + target).evaluate("e => Math.abs(e.getBoundingClientRect().top - 48) < 2")
-    activate("button.city")
+    activate(".signature .city")
     assert page.locator("dialog").is_visible() and page.locator("dialog time").inner_text()
     if touch:
         activate("dialog button")
@@ -373,7 +375,7 @@ def check_history(page, touch=False):
 
 
 def icon_frames(page):
-    return page.locator(".strip:not(#radio .strip)").evaluate_all("""strips => strips.map(strip => {
+    return page.locator(".strip:not(#radio .strip)").evaluate_all("""strips => strips.filter(strip => strip.offsetWidth).map(strip => {
       const width = parseFloat(getComputedStyle(strip).width);
       const frames = [...strip.querySelectorAll('img')].map(img => {
         const style = getComputedStyle(img);
@@ -475,6 +477,87 @@ def check_chat(browser):
     page.close()
 
 
+def check_homepage(browser):
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    methods = []
+    total = {"visits": 1234}
+
+    def count(route):
+        methods.append(route.request.method)
+        route.fulfill(json=total)
+
+    context.route("https://portfolio.test/", lambda route: route.fulfill(
+        path=Path(__file__).parents[1] / "dist/index.html", content_type="text/html"))
+    context.route("**/api/*", lambda route: route.fulfill(json={"offline": True}))
+    context.route("**/api/visits", count)
+    page = context.new_page()
+    page.set_default_timeout(4000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto("https://portfolio.test/")
+    counter = page.locator(".counter")
+    counter.wait_for(state="visible")
+    assert counter.locator(".sr").text_content() == "1,234"
+    assert not page.locator(".rolling").count()
+    page.locator(".back").scroll_into_view_if_needed()
+    page.locator(".rolling").wait_for()
+    shown = """wheels => wheels.map(wheel => {
+      const strip = getComputedStyle(wheel, "::before");
+      return Math.round(-new DOMMatrixReadOnly(strip.transform).m42 / wheel.clientHeight) % 10;
+    }).join("")"""
+    page.locator(".odometer").evaluate("el => Promise.all(el.getAnimations({subtree: true}).map(a => a.finished))")
+    assert page.locator(".odometer i").evaluate_all(shown) == "0001234"
+
+    paper = "getComputedStyle(document.body).backgroundImage"
+    papers = {page.evaluate(paper)}
+    for name in ["Dungeon", "Space", "Pond"]:
+        page.get_by_role("button", name=name, exact=True).click()
+        papers.add(page.evaluate(paper))
+    assert len(papers) == 4
+    pond = page.evaluate(paper)
+    page.reload()
+    counter.wait_for(state="visible")
+    assert page.evaluate(paper) == pond
+    assert page.locator('.papers [aria-pressed="true"]').get_attribute("aria-label") == "Pond"
+    assert methods == ["POST", "GET"], methods
+
+    ring = page.locator(".webring a").evaluate_all("links => links.map(link => link.href)")
+    assert ring[1] in page.locator("a.project").evaluate_all("links => links.map(link => link.href)")
+    page.locator(".badge.city").click()
+    assert page.locator("dialog").is_visible() and page.locator("dialog time").inner_text()
+    page.keyboard.press("Escape")
+
+    loops = ".wave i, .ticker span, .badge img, .new img"
+    moving = "els => els.every(el => el.getAnimations().length === 1)"
+    assert page.locator(loops).evaluate_all(moving)
+    page.locator(".parade").scroll_into_view_if_needed()
+    march = """() => {
+      const canvas = document.querySelector("canvas"), box = document.querySelector(".parade").getBoundingClientRect();
+      const scale = canvas.width / innerWidth;
+      const pixels = canvas.getContext("2d").getImageData(box.x*scale, box.y*scale, box.width*scale, box.height*scale).data;
+      return new Uint32Array(pixels.buffer).reduce((a, b) => Math.imul(a, 31) + b, 0);
+    }"""
+    before = page.evaluate(march)
+    page.wait_for_timeout(200)
+    assert page.evaluate(march) != before
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_selector("body:not(.playing)")
+    assert page.locator(loops).evaluate_all("els => els.every(el => !el.getAnimations().length)")
+    before = page.evaluate(march)
+    page.wait_for_timeout(200)
+    assert page.evaluate(march) == before
+
+    # A host without the counter leaves it out, and a visitor it never counted is not marked as counted.
+    total.clear()
+    total["offline"] = True
+    page.evaluate("localStorage.clear()")
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    assert not counter.is_visible() and page.evaluate("localStorage.length") == 0
+    assert not errors, errors
+    context.close()
+
+
 def check_lately(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.set_default_timeout(4000)
@@ -487,6 +570,7 @@ def check_lately(browser):
     feed = [post]
     page.route("https://portfolio.test/", lambda route: route.fulfill(
         path=Path(__file__).parents[1] / "dist/index.html", content_type="text/html"))
+    page.route("**/api/visits", lambda route: route.fulfill(json={"offline": True}))
     page.route("**/api/now-playing", lambda route: route.fulfill(json=playback))
     page.route("**/api/posts", lambda route: route.fulfill(json={"posts": feed}))
     page.route("https://pbs.twimg.com/media/photo.jpg", lambda route: route.fulfill(
@@ -598,6 +682,7 @@ def check_sounds(browser):
 
 def verify(browser):
     check_sounds(browser)
+    check_homepage(browser)
     check_lately(browser)
     check_chat(browser)
     check_letters(browser)
@@ -617,11 +702,12 @@ def verify(browser):
     frames = icon_frames(page)
     page.wait_for_timeout(450)
     second = sample(page)
-    assert len(frames) == 12 and all(a != b for a, b in zip(frames, icon_frames(page)))
+    assert len(frames) == 16 and all(a != b for a, b in zip(frames, icon_frames(page)))
     for key in ["letters", "leftSkull", "rightSkull"]:
         assert first[key] == second[key], key
     for key in ["stars", "fire", "leftWick", "rightWick", "leftSmoke", "rightSmoke", "frog", "crt"]:
         assert first[key] != second[key], key
+    assert second["margin"] == 0, "stars over the wallpaper"
 
     check_scroll_paint(page)
     check_trail(page)
@@ -642,7 +728,7 @@ def verify(browser):
     assert page.locator(".portrait").nth(1).is_visible()
     for label in PROJECTS:
         page.keyboard.press("Tab")
-        assert page.get_by_role("link", name=label, exact=True).evaluate("a => a.matches(':focus-visible')")
+        assert page.locator(".intro").get_by_role("link", name=label, exact=True).evaluate("a => a.matches(':focus-visible')")
         assert page.locator(".preview:visible").count() == int(label in PROJECTS)
     page.wait_for_timeout(300)
     assert sample(page)["crt"] != running["crt"]
@@ -660,9 +746,9 @@ def verify(browser):
     page.emulate_media(reduced_motion="reduce")
     page.wait_for_selector("body.ready:not(.playing)", state="attached", timeout=2000)
     still = sample(page)
-    assert icon_frames(page) == [0] * 12
+    assert icon_frames(page) == [0] * 16
     page.wait_for_timeout(350)
-    assert sample(page) == still and icon_frames(page) == [0] * 12
+    assert sample(page) == still and icon_frames(page) == [0] * 16
     faces = page.evaluate("""() => {
       const pointer = document.querySelector(".pointer");
       const move = selector => document.querySelector(selector).dispatchEvent(
@@ -730,7 +816,7 @@ def verify(browser):
     phone.wait_for_selector("body.ready",state="attached")
     phone.evaluate("document.fonts.ready")
     for name in PROJECTS:
-        link = phone.get_by_role("link", name=name, exact=True)
+        link = phone.locator(".intro").get_by_role("link", name=name, exact=True)
         preview = link.locator(".preview")
         link.tap(timeout=3000)
         assert preview.is_visible() and phone.url == SITE
@@ -744,8 +830,8 @@ def verify(browser):
         }""")
         phone.touchscreen.tap(6, 6)
         assert preview.is_hidden()
-    phone.get_by_role("link", name="RollSummary", exact=True).tap()
-    phone.get_by_role("link", name="Scout", exact=True).tap()
+    phone.locator(".intro").get_by_role("link", name="RollSummary", exact=True).tap()
+    phone.locator(".intro").get_by_role("link", name="Scout", exact=True).tap()
     assert phone.locator(".preview:visible").count() == 1
     assert phone.locator("#scout-note").is_visible()
     phone.touchscreen.tap(6, 6)
@@ -760,14 +846,14 @@ def verify(browser):
     phone.get_by_role("button", name="Roll a d20").tap(timeout=3000)
     assert phone.locator(".studio").get_by_role("status").inner_text() == "You rolled 1 on a d20."
     check_history(phone, touch=True)
-    assert icon_frames(phone) == [0] * 12
+    assert icon_frames(phone) == [0] * 15  # The second heading GIF is hidden on phones.
     phone.emulate_media(reduced_motion="no-preference")
     phone.wait_for_selector("body.playing", state="attached")
     phone.locator("h1").tap()
     assert phone.locator("body.playing").count() == 1
     phone.wait_for_timeout(240)
     assert all(icon_frames(phone))
-    link = phone.get_by_role("link", name="RollSummary", exact=True)
+    link = phone.locator(".intro").get_by_role("link", name="RollSummary", exact=True)
     destination = link.get_attribute("href")
     phone.route("https://**", lambda route: route.fulfill(body="Destination"))
     link.tap()

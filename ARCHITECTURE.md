@@ -2,7 +2,7 @@
 
 ## Static page
 
-[The renderer](scripts/render.mjs) takes portfolio facts and link destinations from [the résumé](src/data/resume.ts). It writes semantic HTML with a Person record, the portrait, two Pen sprites, two local fonts, [CSS](src/style.css) and plain JavaScript. No server, runtime package, tracking script or CDN is needed to view the result. Each entry with roles becomes one employer in Experience. The two V.tal roles share a work log. The agent workflow appears inside SockPuppet. The older fictional card names stay in the source tree.
+[The renderer](scripts/render.mjs) takes portfolio facts and link destinations from [the résumé](src/data/resume.ts). It writes semantic HTML with a Person record, the portrait, two Pen sprites, two local fonts, [CSS](src/style.css) and plain JavaScript. No server, runtime package, tracking script or CDN is needed to view the result. The visitor counter is the one part that needs a store, and the page leaves it out without one. Each entry with roles becomes one employer in Experience. The two V.tal roles share a work log. The agent workflow appears inside SockPuppet. The older fictional card names stay in the source tree.
 
 [The build](scripts/build.mjs) writes the page to `dist/index.html` with the font licenses, robots file, sitemap and icons alongside it. Deploy the contents of `dist/`. Keep the older concept boards in `design/` out of the public output.
 
@@ -10,7 +10,7 @@
 
 ## Live activity
 
-[The Node server](scripts/server.mjs) serves only the listed build files and two read-only endpoints. The desktop player fallback is limited to loopback development. Hosting the static files alone shows [the saved posts](src/data/posts.json) and an offline radio. [The X account](src/data/x.mjs) supplies the handle and numeric ID to the résumé and server. Vercel and the local server share the [posts](api/posts.js) and [playback](api/now-playing.js) handlers.
+[The Node server](scripts/server.mjs) serves only the listed build files, two read-only endpoints and the visitor counter. The desktop player fallback is limited to loopback development. Hosting the static files alone shows [the saved posts](src/data/posts.json) and an offline radio. [The X account](src/data/x.mjs) supplies the handle and numeric ID to the résumé and server. Vercel and the local server share the [posts](api/posts.js) and [playback](api/now-playing.js) handlers.
 
 [The activity script](src/lately.js) starts when the section comes within 320 pixels of the viewport. It stops polling when the tab is hidden or the section is out of range. The server coalesces simultaneous requests in [the provider module](scripts/lately.mjs).
 
@@ -18,7 +18,17 @@
 - [The snapshot command](scripts/posts.mjs) requires three posts before replacing the snapshot. It saves previews from X’s image host alongside the [display picture](src/assets/julio-x.jpg) in [the assets directory](src/assets/posts/). The renderer embeds them in the standalone page. Live cards reuse saved images by post ID, fetch new previews without a referrer and keep the text link available if a preview fails.
 - `/api/now-playing` returns a track ID, artist and title, a null song when idle, or an offline flag. The radio checks every 15 seconds and the server caches for 10 seconds. [The setup command](scripts/connect-spotify.mjs) uses Spotify’s [authorization code flow with PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) and requests only `user-read-currently-playing`. The client links directly to the track and uses the white logo from [Spotify’s design resources](https://developer.spotify.com/documentation/design).
 
+## Visitor counter
+
+[The homepage script](src/homepage.js) sends one `POST /api/visits` per browser and remembers it in local storage. Later visits send a `GET`. [The handler](api/visits.js) runs `INCR` or `GET` on an Upstash Redis database over its REST API and answers `{ visits }` with no caching. The key is `visits:` plus the Vercel environment, so previews and local runs never add to the public number. The store holds that number alone, with no address, cookie or visitor ID.
+
+The count starts at zero and is never padded with an invented figure. Without credentials, or when the store fails, the handler answers `{ offline: true }` and the counter stays hidden. The page opened from disk makes no request. Clearing local storage or using another browser counts again. The wheels turn once, when the counter scrolls into view.
+
 ## Art and layout
+
+The page is a 960 px column with a ridged border over tiled wallpaper. `body::before` draws the column behind the canvas, so the fire and frogs still paint over it. The stars stay inside the column. Four swatches in the footer change the wallpaper by setting `data-paper` on the body, and local storage keeps the choice. Below 1000 px the column fills the screen, so the swatches are hidden.
+
+The renderer writes the fan page trimmings as HTML. The LED ticker repeats `SITE.news` in a decorative line. Each section heading keeps its plain text for screen readers beside a letter-by-letter copy that waves between two illustration loops. The 88 × 31 buttons, the Frog Ring and the footer illustrations all point to Julio’s own projects and profiles. The script only picks the Random link, hangs the wallpaper and fills in the counter.
 
 The portrait and greeting share a row above the bio. The frog sits in the right column on desktop. At 800 px and below, the introduction centres and the frog moves below the bio. The contact links and three footer destinations keep their own rows. Each work log is a native HTML disclosure with its dates, job titles and short description always visible. Product Engineer and Game Master link to the corresponding employer, and Rio opens a postcard with a clock set to the city’s time zone.
 
@@ -26,7 +36,7 @@ The heading carries the name as image alternative text. It stays visible with Ja
 
 ### Personalizing the illustrations
 
-Run `node design/vintage/paint.mjs` to redraw the six animated links, five employer illustrations and work log folders in [the site artwork](src/assets/atlas/). These loops use one row of 104 × 76 frames. The folder has five 11 × 9 frames that play forward on opening a log and backward on closing it. The renderer reads the frame count from the PNG width. CSS advances all the layers of an illustration in sync. On mouse hover, [the scene script](src/night.js) measures the pointer against the fixed contact link. CSS tilts the artwork and projects the layers at the depths given in the renderer. The two halves of the LinkedIn ring share a depth so their ends meet. The first frame doubles as the still illustration. The other drawings go to `design/vintage/`. Copy only the still illustrations you changed into the site artwork, then run `pnpm build`. The employer mapping and the three footer links live in [the renderer](scripts/render.mjs). Each footer destination uses a matching `data-cursor` value.
+Run `node design/vintage/paint.mjs` to redraw the six animated links, five employer illustrations, work log folders, eight buttons, NEW! burst and four wallpapers in [the site artwork](src/assets/atlas/). The illustrations use one row of 104 × 76 frames. The buttons use 88 × 31 frames with their lettering set in HTML, the burst has two 37 × 19 frames and each wallpaper is a 192 px tile. The folder has five 11 × 9 frames that play forward on opening a log and backward on closing it. The renderer reads the frame count from the PNG width. CSS advances all the layers of an illustration in sync. On mouse hover, [the scene script](src/night.js) measures the pointer against the fixed contact link. CSS tilts the artwork and projects the layers at the depths given in the renderer. The two halves of the LinkedIn ring share a depth so their ends meet. The first frame doubles as the still illustration. The other drawings go to `design/vintage/`. Copy only the still illustrations you changed into the site artwork, then run `pnpm build`. The employer mapping and the three footer links live in [the renderer](scripts/render.mjs). Each footer destination uses a matching `data-cursor` value.
 
 The mailbox raises its flag. The Spotify character uses two strips of 104 × 104 frames. The activity script sets `#radio.on-air` only for an active track. That switches from [the seated pose](src/assets/atlas/radio-idle.png) to [the walking pose](src/assets/atlas/radio.png) with music notes. Paused, stopped and offline states use the seated pose. Reduced motion shows the first frame of the matching strip.
 
@@ -42,6 +52,7 @@ The mailbox raises its flag. The Spotify character uses two strips of 104 × 104
 - [The cursor](src/art/cursor.js) draws a 24 × 24 grid in a 28 px SVG. The mouse sets its position immediately. Over links, buttons and work logs, the arrow becomes a wand in 100 ms. Its star marks the click point and flashes on press. The three footer illustrations keep their own cursors with 270 ms entrances and 145 ms exits. The terminal unfolds, the d20 turns to a new roll once per entry and the mountains rise from the water. With reduced motion the cursor changes shape instantly. Touch and forced colors keep the system pointer.
 - [Sound effects](src/sounds.js) use the same targets as the wand. The renderer embeds [a short edit](src/assets/mouse-click.wav) of [Mouse clicks by Breviceps](https://freesound.org/people/Breviceps/sounds/447938/) (CC0). The first action unlocks Web Audio and decodes the clip once. Mouse presses play up to the 80 ms split and releases play the rest. Keyboard activations and completed taps play both parts together. The speaker stores the mute setting locally.
 - [Brushes](src/art/pixels.js) paint the [desk](src/art/desk.js) and [frog](src/art/frog.js) at 300 × 202. A native button over the red die rolls a d20 and reports the result on the monitor and in an HTML output element. Rolls skip the bounce with reduced motion.
+- [The parade](src/art/hopper.js) sends six travelling frogs across the main canvas, each a beat behind the one in front. It draws only while its strip of grass is on screen.
 - [Playback](src/night.js) renders idle animation at 30 frames per second, aligns scrolling to browser frames and suspends the loop in hidden tabs. The canvas, chat and illustrated links follow the system motion preference, including changes while the page is open. Focus and hover send a short hint to the monitor.
 
 ## Assets

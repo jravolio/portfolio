@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import nowPlaying from "../api/now-playing.js";
 import posts from "../api/posts.js";
+import visits from "../api/visits.js";
 
 const local = process.argv.includes("--local");
 
@@ -15,6 +16,7 @@ const server = createServer((req, res) => {
   const path = req.url.split("?")[0];
   if (path === "/api/now-playing") return nowPlaying(req, res);
   if (path === "/api/posts") return posts(req, res);
+  if (path === "/api/visits") return visits(req, res);
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;

@@ -18,6 +18,13 @@ export const SITE = {
     "Nat 1. Typical.",
     "psst… try the die",
   ],
+  news: [
+    "Welcome to my homepage!",
+    "Roll the red die on the desk",
+    "Do not feed the frog",
+    "I cast git push!",
+    "Nat 1. Typical.",
+  ],
   intro: "I lead design and front end",
   workProduct: "Scout",
   scoutUrl: "https://www.sockpuppet.io/sockpuppet-scout/",
