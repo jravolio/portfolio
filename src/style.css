@@ -681,8 +681,9 @@ footer { text-align: center; padding: 48px 0 32px }
 .papers button[aria-pressed="true"] { border: 3px inset var(--gold) }
 /* No wallpaper shows once the column fills the screen. */
 @media (width <= 1000px) { .papers:not([hidden]) { display: none } }
-.back { display: inline-block; margin-top: 40px; line-height: 44px; color: var(--lilac); text-underline-offset: 4px }
-.back:hover { color: var(--paper) }
+.back, .source { display: inline-block; line-height: 44px; color: var(--lilac); text-underline-offset: 4px }
+.back { margin-top: 40px }
+:is(.back, .source):hover { color: var(--paper) }
 dialog {
   color: var(--paper);
   background: #161333 url("atlas/rio.png") center / cover;

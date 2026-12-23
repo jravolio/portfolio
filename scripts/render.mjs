@@ -259,6 +259,7 @@ export function render() {
     `<button type="button" data-paper="${paper}" aria-label="${paper[0].toUpperCase() + paper.slice(1)}" aria-pressed="${!i}"></button>`).join("\n      ")}
     </div>
     <a class="back" href="#top">Back to top</a>
+    <p><a class="source" href="${SITE.source}">View source on GitHub</a></p>
     <dialog aria-labelledby="postcard">
       <form method="dialog"><button aria-label="Close postcard">×</button></form>
       <h2 id="postcard">Greetings from ${city}!</h2>

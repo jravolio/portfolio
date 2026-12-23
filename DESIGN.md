@@ -11,7 +11,8 @@ Keep the flaming name above the portrait, chat and frog. Centre the three illust
 contact links. Give each employer a short introduction and an expandable work log.
 Follow the experience list with the radio, X messages and three personal links. The
 ticker sits under the name. The frog parade and the construction tape close the main
-column. The buttons, Frog Ring, visitor counter and wallpaper swatches end the footer.
+column. The buttons, Frog Ring, visitor counter and wallpaper swatches fill the footer.
+Its last line links to this repository.
 
 Use Jersey 10 for headings, the chat and illustrated labels. The Experience heading is
 68px on desktop. Use VT323 at 24px with a 1.22 line height for the main copy. Body text is
