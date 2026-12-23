@@ -6,6 +6,8 @@ The **Star atlas** page in [portfolio.pen](portfolio.pen) holds the chosen D as 
 
 The **Star atlas / Introductions** page preserves the four options. [A · Side by side](previews/atlas-intro-a.html) is the selected layout. The portrait and chat share a row above the bio. The frog sits alongside the introduction on desktop and below it on phones. The alternatives are [B · Instant message](previews/atlas-intro-b.html), [C · RPG dialogue](previews/atlas-intro-c.html) and [D · Scrapbook](previews/atlas-intro-d.html).
 
+The **1998 homepage** round built four working versions on top of that page. [C · Fan page](previews/nostalgia-fanpage.html) is the selected one and now runs as the site, with a shared visitor counter in place of its private one. The alternatives are [A · Star route](previews/nostalgia-route.html), [B · Desktop](previews/nostalgia-desktop.html) and [D · Frog on the loose](previews/nostalgia-loose.html).
+
 ### Typography
 
 **Jersey 10** gives the headings, greeting and illustrated links their old-game lettering. They share the `--display` font in [the stylesheet](../src/style.css). VT323 carries the body text, dates, handles and track details. Both fonts are embedded in the offline page.

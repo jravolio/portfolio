@@ -65,7 +65,28 @@ test("the complete introduction and destinations are readable before animation s
   assert.doesNotMatch(welcome, /data-cursor=|<hr\b/);
   const footer = rest.split("<footer>")[1];
   assert.deepEqual([...footer.matchAll(/data-cursor="(\w+)"/g)].map(m => m[1]), ["terminal", "d20", "rio"]);
-  for (const hash of urls(footer)) assert.ok(html.includes('id="' + hash.slice(1) + '"'));
+  assert.equal(urls(footer).at(-1), SITE.source);
+  for (const url of urls(footer).filter(url => url.startsWith("#"))) assert.ok(html.includes('id="' + url.slice(1) + '"'));
+});
+
+test("the fan page trimmings are HTML and never invent a visitor count", () => {
+  const html = render().split("<body>")[1].split("<script")[0];
+  const wall = html.match(/<ul class="badges">[\s\S]*?<\/ul>/)[0];
+  assert.equal(wall.match(/<li>/g).length, 8);
+  for (const url of [SITE.product, SITE.scoutUrl, SITE.companyUrl, SITE.github, "#top", "#rollsummary", "mailto:" + SITE.email]) {
+    assert.ok(wall.includes(`href="${url}"`), url);
+  }
+  const ring = html.match(/<div class="webring">[\s\S]*?<\/div>/)[0];
+  assert.deepEqual([...ring.matchAll(/href="([^"]+)"/g)].map(match => match[1]), [SITE.scoutUrl, SITE.companyUrl, SITE.product]);
+  const counter = html.match(/<p class="counter" hidden>[\s\S]*?<\/p>/)[0];
+  assert.doesNotMatch(counter, /\d/);
+  for (const [id, text] of [["history", "Experience"], ["latest-heading", "What I’ve been doing lately"]]) {
+    const heading = html.split(`id="${id}">`)[1].split("</h2>")[0];
+    assert.ok(heading.includes(`<span class="sr">${text}</span>`));
+    assert.equal([...heading.matchAll(/<i style="--i:\d+">(.)<\/i>/gu)].map(match => match[1]).join(""), text);
+  }
+  assert.equal(html.match(/class="new"/g).length, 1);
+  for (const line of SITE.news) assert.ok(html.includes(line));
 });
 
 test("experience covers every LinkedIn role and groups the two V.tal positions", () => {
@@ -73,7 +94,7 @@ test("experience covers every LinkedIn role and groups the two V.tal positions",
   const roles = CARDS.flatMap(card => card.roles);
   assert.equal(roles.length, 6);
   assert.equal(section.match(/<article /g).length, 5);
-  assert.equal(section.match(/class="strip"/g)?.length, 5);
+  assert.equal(section.match(/class="strip"/g)?.length, 7);
   const sock = readFileSync(new URL("../src/assets/atlas/sock.png", import.meta.url));
   assert.ok(section.split("</article>")[0].includes(sock.toString("base64")));
   assert.equal(section.match(/<details>/g).length, 5);
@@ -96,7 +117,7 @@ test("the standalone page contains the local fonts and portrait, both Pen sprite
   assert.match(html, /<h1>[\s\S]*alt="Julio Avolio"/);
   assert.doesNotMatch(html, /(?:Pause|Play|Stop) animation/i);
   assert.doesNotMatch(html.match(/<header>[\s\S]*?<\/header>/)[0], /<button/);
-  assert.equal(html.match(/class="strip"/g)?.length, 13);
+  assert.equal(html.match(/class="strip"/g)?.length, 17);
   assert.match(html, /data:font\/woff2;base64,/);
   assert.match(html, /data:font\/ttf;base64,/);
   for (const note of [SITE.scoutNote, SITE.companyNote, SITE.projectNote]) assert.ok(html.includes(note));

@@ -479,8 +479,7 @@ for (let i = 0; i < 458; i++) {
 save("stars");
 
 // Each depth gets a synchronized strip. The first column is the motion-free illustration.
-function strip(name, count, draw, height = 76) {
-  const width = 104;
+function strip(name, count, draw, height = 76, width = 104) {
   const layers = [];
   for (let i = 0; i < count; i++) {
     start(width, height);
@@ -1260,3 +1259,158 @@ for (let frame=0; frame<=4; frame++) {
   }
 }
 save("../../src/assets/atlas/folders", true);
+
+// Wallpapers for the homepage margins, on a 96 px grid with every pixel doubled.
+function wallpaper(name, background, draw) {
+  start(192, 192, background);
+  draw((x, y, a, b, c) => rect(2 * x, 2 * y, 2 * a, 2 * b, c));
+  save("../../src/assets/atlas/wallpaper-" + name);
+}
+const motifs = {
+  die: ["......#......", "....##.##....", "..##..#..##..", "#....#.#....#", "#...#...#...#", "#..#.....#..#",
+    "#.#########.#", "#..#.....#..#", "..#.#...#.#..", "...#.#.#.#...", "....##.##....", "......#......"],
+  moon: ["...###...", ".###.....", "###......", "###......", "###......", "###......", ".###...#.", "..#####..", "...###..."],
+  frog: [".##...##.", "#..###..#", "#.#...#.#", ".#.....#.", "#.......#", "#.#####.#", ".#.....#.", "##.###.##"],
+};
+wallpaper("arcane", 0x190d33, px => {
+  for (let i=0; i<260; i++) px(R(96),R(96),1,1,i%2 ? 0x21123f : 0x130928);
+  // Each line is pressed into the paper: a dark edge below and right of a bright one.
+  for (const [motif,x,y] of [["die",8,8],["moon",60,14],["frog",16,58],["die",58,56]]) {
+    for (const [offset,color] of [[1,0x0d051e],[0,0x46298a]]) {
+      motifs[motif].forEach((row,j) => [...row].forEach((mark,i) => {
+        if (mark === "#") px(x+i+offset,y+j+offset,1,1,color);
+      }));
+    }
+  }
+});
+wallpaper("dungeon", 0x0c0a14, px => {
+  for (let row=0; row<6; row++) for (let i=-1; i<3; i++) {
+    const x = i*32 + (row%2)*16, y = row*16;
+    px(x+1,y+1,30,14,(row*3+(i+3)%3)%4 ? 0x26213a : 0x2c2740);
+    px(x+1,y+1,30,1,0x4a4266);
+    px(x+1,y+1,1,14,0x3b3453);
+    px(x+1,y+14,30,1,0x17132a);
+  }
+});
+wallpaper("pond", 0x07302f, px => {
+  for (let j=0; j<12; j++) for (let i=0; i<12; i++) px(i*8+(j%2)*4,j*8,5,1,(i+j)%3 ? 0x0b403c : 0x125650);
+  for (const [x,y,r] of [[24,26,11],[70,62,13],[76,14,7]]) {
+    for (let a=-r; a<=r; a++) {
+      const half = floor(sqrt(r*r-a*a));
+      px(x-half,y+floor(a*.6),half*2,1,a<0 ? 0x3f8a45 : 0x2c6b3c);
+    }
+    px(x,y-1,r,2,0x07302f);
+  }
+  px(68,57,5,3,0xff9ccf);
+  px(69,55,3,2,0xffd8ee);
+});
+wallpaper("space", 0x030310, px => {
+  for (let i=0; i<46; i++) px(R(96),R(96),1,1,[0x5a6298,0xcab3f4,0xfff3dc,0x64efff][i%4]);
+});
+
+// The 88 by 31 button wall. The renderer sets the lettering in HTML over these loops.
+function badge(name, count, ground, draw) {
+  strip("badge-" + name, count, (turn, i) => {
+    rect(0,0,88,31,ground);
+    draw(turn,i);
+    for (const [x,y,a,b,t,c] of [[0,0,88,1,.5,0xffffff],[0,0,1,31,.5,0xffffff],[0,30,88,1,.5,1],[87,0,1,31,.5,1]]) {
+      for (let j=y; j<y+b; j++) for (let k=x; k<x+a; k++) dot(k,j,mix(p[j*w+k],c,t));
+    }
+  }, 31, 88);
+}
+badge("rollsummary",20,0x3a1408,(turn,frame) => {
+  for (let i=0; i<40; i++) {
+    const loud = 3 + R(7), high = 2 + round(loud*(.5+.5*sin(turn*3+i*.7)));
+    rect(4+i*2,26-high,1,high,i < frame*2 ? 0xffcf4d : 0xa4552a);
+  }
+});
+badge("scout",20,0x06211f,turn => {
+  for (let i=0; i<9; i++) for (let j=0; j<3; j++) rect(4+i*9,5+j*8,7,5,0x0f4a42);
+  const x = 14 + round(22*(1-cos(turn)));
+  for (let a=0; a<44; a++) rect(x+8*cos(a/7),13+8*sin(a/7),2,2,0x9dffcf);
+  rect(x+6,19,3,3,0x9dffcf);
+  rect(x+8,21,4,4,0xe8b04a);
+});
+badge("sockpuppet",12,0xd8323f,(turn,frame) => {
+  for (let y=0; y<31; y+=6) rect(0,y,88,2,0xf3ede0);
+  rect(4,4,32,23,0x1d1140);
+  rect(40,8,46,15,0x1d1140);
+  const blink = frame%6 === 5;
+  for (const x of [8,21]) {
+    rect(x,blink ? 14 : 9,11,blink ? 2 : 12,0xffffff);
+    if (!blink) rect(x+(frame<6 ? 5 : 1),13,5,6,0x110e21);
+  }
+});
+badge("github",12,0x1b1340,(turn,frame) => {
+  for (let i=0; i<14; i++) dot(R(88),R(31),(i+frame)%6 ? 0x8f7fd6 : 0xfff3dc);
+  rect(6,8,22,19,0x0a0718);
+  for (const x of [6,23]) rect(x,4,5,5,0x0a0718);
+  for (const [x,y] of [[29,23],[31,21-(frame%6>2)*2],[30,18-(frame%6>2)*3]]) rect(x-1,y,4,4,0x0a0718);
+  for (const x of [10,19]) rect(x,frame === 10 ? 16 : 13,5,frame === 10 ? 1 : 5,0xffe330);
+});
+badge("frog",12,0xe9f6d0,(turn,frame) => {
+  const croak = [0,0,0,1,2,2,1,0,0,0,0,0][frame];
+  ell(17,33,14,9,0x275544);
+  ell(17,34,12,9,0x438549);
+  ell(25,26+croak,7+croak,4+croak,0x275544);
+  ell(25,26+croak,6+croak,3+croak,0xeaf291);
+  ell(20,21,13,6,0x275544);
+  ell(20,21,12,5,0x81b940);
+  line(16,24,31,23,0x275544);
+  ell(24,16,5,5,0x275544);
+  ell(24,16,4,4,frame === 9 ? 0x81b940 : 0xffeb8a);
+  if (frame === 9) line(21,17,28,17,0x275544);
+  else rect(25,15,2,4,0x141329);
+  poly([5,10,13,-1,22,1,26,9],0x2f2456);
+  poly([7,10,14,1,20,2,24,9],0x7b5899);
+  poly([-1,12,4,7,30,7,37,4,36,7,28,11,8,14],0x2f2456);
+  poly([2,11,6,8,30,8,34,6,28,9,9,12],0x544083);
+  rect(9,6,14,2,0x983752);
+  dot(15,4,0xffeb8a);
+  dot(18,3,0xffeb8a);
+});
+// Three-bit rows for the numbers this die shows.
+const pips = {
+  0: [7,5,5,5,7], 1: [2,6,2,2,7], 2: [7,1,7,4,7], 3: [7,1,7,1,7], 4: [5,5,7,1,1],
+  5: [7,4,7,1,7], 7: [7,1,2,2,2], 8: [7,5,7,5,7],
+};
+badge("master",10,0x5c1024,(turn,frame) => {
+  const roll = [20,20,7,13,2,18,5,11,4,20][frame], lucky = roll === 20;
+  if (lucky) rect(1,1,31,29,0xffe330);
+  rect(32,4,1,23,0xa22234);
+  const digits = [...String(roll)];
+  digits.forEach((digit,n) => pips[digit].forEach((row,j) => {
+    for (let i=0; i<3; i++) if (row & 4>>i) rect(17-digits.length*5+n*10+i*3,8+j*3,3,3,lucky ? 0xa22234 : 0xffba56);
+  }));
+});
+badge("rio",16,0x3b1d6e,(turn,frame) => {
+  [0x3b1d6e,0x7a2f86,0xc94b7c,0xff8a5c,0xffcf6b].forEach((color,i) => rect(0,i*5,88,5,color));
+  const land = 0x1c0f33;
+  ell(68,24,13,18,land);
+  ell(82,25,12,9,land);
+  ell(40,25,9,6,land);
+  line(42,19,66,7,0x5a2a5e);
+  const along = .5-.5*cos(turn);
+  rect(42+20*along,20-10*along,4,3,0xfff3dc);
+  rect(0,24,88,7,0x203a7c);
+  for (let i=0; i<11; i++) rect((i*11+round(frame*88/16))%88,26+i%2*2,5,1,0xff9f6b);
+});
+badge("letter",8,0x0d2a63,turn => {
+  const y = 9 + round(2*sin(turn)), flap = round(3*cos(turn));
+  for (const side of [-1,1]) {
+    for (let i=0; i<4; i++) rect(22+side*(12+i*2)-1,y+3+round(flap*i/3)-i,3,6-i,0xffc4e4);
+  }
+  rect(12,y,20,14,0xffd98a);
+  path([12,y,21,y+7,22,y+7,31,y],0xc2702e);
+  rect(20,y+5,4,4,0xe34735);
+});
+strip("new",2,(turn,frame) => {
+  for (let y=0; y<19; y++) for (let x=0; x<37; x++) {
+    const dx = (x-18)/18.5, dy = (y-9)/9.5;
+    if (hypot(dx,dy) < .86+.14*cos(Math.atan2(dy,dx)*12)) dot(x,y,frame ? 0xff3d5a : 0xffe330);
+  }
+  const letters = [[17,25,21,19,17],[31,16,30,16,31],[17,17,21,21,10],[4,4,4,0,4]];
+  letters.forEach((rows,n) => rows.forEach((row,j) => {
+    for (let i=0; i<5; i++) if (row & 16>>i) dot(7+n*6+i,7+j,frame ? 0xfff3dc : 0xa3123a);
+  }));
+},19,37);

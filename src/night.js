@@ -1,25 +1,27 @@
-/* global layer, makeCrown, makeDesk, drawDesk, drawFrog, tailorHat, makeFrog, makeStars, setupCursor */
+/* global layer, makeCrown, makeDesk, drawDesk, drawFrog, tailorHat, makeFrog, makeParade, makeStars, setupCursor */
 const context = document.querySelector("canvas")?.getContext("2d");
 const heading = document.querySelector("h1");
 const studio = document.querySelector(".studio");
+const parade = document.querySelector(".parade");
 
 const wordmark = document.querySelector("img#nameplate");
 const skull = document.querySelector("img#candle");
 
-if (context && heading && studio && wordmark instanceof HTMLImageElement && skull instanceof HTMLImageElement) {
+if (context && heading && studio && parade && wordmark instanceof HTMLImageElement && skull instanceof HTMLImageElement) {
   Promise.all([wordmark.decode(), skull.decode()]).then(() => {
-    run(context, heading, studio, wordmark, skull);
+    run(context, heading, studio, parade, wordmark, skull);
   });
 }
 
-/** @param {CanvasRenderingContext2D} view @param {Element} heading @param {Element} studio */
-function run(view, heading, studio, wordmark, skull) {
+/** @param {CanvasRenderingContext2D} view @param {Element} heading @param {Element} studio @param {Element} parade */
+function run(view, heading, studio, parade, wordmark, skull) {
   const surface = view.canvas;
   const drawCrown = makeCrown(wordmark, skull);
   const scene = layer(300, 202);
   const desk = makeDesk();
   const frog = makeFrog();
   const hat = tailorHat();
+  const drawParade = makeParade();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let reduceMotion = reduced.matches;
   const fine = matchMedia("(hover: hover) and (pointer: fine)");
@@ -49,6 +51,8 @@ function run(view, heading, studio, wordmark, skull) {
   let top;
   /** @type {typeof top} */
   let bottom;
+  /** @type {typeof top} */
+  let march;
   let prompt = "";
   const roll = { value: 0, start: -10 };
   const dieButton = studio.querySelector("button");
@@ -76,7 +80,7 @@ function run(view, heading, studio, wordmark, skull) {
     link.addEventListener("blur", reset);
   }
 
-  const clearings = document.querySelectorAll(".intro, .studio, .planets, #experience, #lately");
+  const clearings = document.querySelectorAll(".intro, .studio, .planets, #experience, #lately, .parade, .works, .badges, .webring");
   function layout() {
     const bounds = surface.getBoundingClientRect();
     const relative = (element) => {
@@ -85,7 +89,11 @@ function run(view, heading, studio, wordmark, skull) {
     };
     top = relative(heading);
     bottom = relative(studio);
-    drawStars = makeStars(bounds.width, document.body.scrollHeight, [top, ...Array.from(clearings, relative)]);
+    march = relative(parade);
+    // The stars stay inside the column. Below 960 px the margins are negative and clear nothing.
+    const h = document.body.scrollHeight, w = (bounds.width - 960) / 2;
+    drawStars = makeStars(bounds.width, h, [top, { x: 0, y: 0, w, h }, { x: bounds.width - w, y: 0, w, h },
+      ...Array.from(clearings, relative)]);
     const scale = Math.min(2, window.devicePixelRatio);
     const width = Math.round(bounds.width * scale);
     const height = Math.round(bounds.height * scale);
@@ -114,6 +122,7 @@ function run(view, heading, studio, wordmark, skull) {
       drawFrog(scene, frog, hat, time);
       view.drawImage(scene.canvas, bottom.x, bottom.y, bottom.w, bottom.h);
     }
+    if (scroll < march.y + march.h && scroll + window.innerHeight > march.y) drawParade(view, march, time);
     view.restore();
   }
 
@@ -159,13 +168,12 @@ function run(view, heading, studio, wordmark, skull) {
 }
 
 const postcard = document.querySelector("dialog");
-const rioButton = document.querySelector("button.city");
 const local = document.querySelector("dialog time");
-if (postcard && rioButton && local) {
+if (postcard && local) {
   const format = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Sao_Paulo" });
   const tick = () => { local.textContent = format.format(new Date()); };
   let clock = 0;
-  rioButton.addEventListener("click", () => {
+  for (const button of document.querySelectorAll("button.city")) button.addEventListener("click", () => {
     tick();
     postcard.showModal();
     clock = window.setInterval(tick, 1000);

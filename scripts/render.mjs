@@ -23,16 +23,46 @@ const illustration = {
   watchman: ["signal", 2.4],
 };
 
-function plane(name, depth = 0) {
+function plane(name, depth = 0, width = 104) {
   const png = readFileSync(new URL("../src/assets/atlas/" + name + ".png", import.meta.url));
-  // The PNG header stores the strip width at byte 16. Each frame is 104 px wide.
-  const frames = png.readUInt32BE(16) / 104;
+  // The PNG header stores the strip width at byte 16.
+  const frames = png.readUInt32BE(16) / width;
   return `<span class="plane" style="--depth:${depth}px;--frames:${frames}"><img alt="" src="data:image/png;base64,${png.toString("base64")}"></span>`;
 }
 
 function animatedIcon(name, seconds, depths = [0]) {
   const layers = depths.map((depth, i) => plane(name + (i ? "-" + i : ""), depth));
   return `<span class="strip" aria-hidden="true" style="--loop:${seconds}s">${layers.join("")}</span>`;
+}
+
+function banner(id, text, icon) {
+  const letters = [...text].map((letter, i) => `<i style="--i:${i}">${letter}</i>`).join("");
+  return `<h2 class="banner" id="${id}">
+      ${icon}
+      <span class="sr">${text}</span>
+      <span class="wave" aria-hidden="true">${letters}</span>
+      ${icon}
+    </h2>`;
+}
+
+function badges() {
+  // An 88 by 31 button wall. The label repeats the lettering before it names the destination.
+  const wall = [
+    ["rollsummary", 2, SITE.projectName, SITE.product],
+    ["scout", 3, SITE.workProduct, SITE.scoutUrl],
+    ["sockpuppet", 3, CARDS[0].roles[0].org, SITE.companyUrl],
+    ["github", 2.6, "my code on\u00a0GitHub", SITE.github],
+    ["frog", 2.4, "frog inside", "#top", "back to top"],
+    ["master", 1.6, "roll for initiative", "#" + employerId(SITE.projectName), SITE.projectName],
+    ["rio", 3.2, "Rio", null, "open the postcard"],
+    ["letter", .96, "you’ve got\u00a0me", "mailto:" + SITE.email, "send an email"],
+  ];
+  return `<ul class="badges">${wall.map(([id, seconds, text, url, action]) => {
+    const inside = `${plane("badge-" + id, 0, 88)}<span>${text}</span>`;
+    const attributes = `id="badge-${id}" style="--loop:${seconds}s"${action ? ` aria-label="${text}, ${action}"` : ""}`;
+    return `<li>${url ? `<a class="badge" href="${url}" ${attributes}>${inside}</a>`
+      : `<button type="button" class="badge city" aria-haspopup="dialog" ${attributes}>${inside}</button>`}</li>`;
+  }).join("\n")}</ul>`;
 }
 
 function lately() {
@@ -66,7 +96,7 @@ ${preview ? `          <img alt="${escape(media.alt)}" src="${preview}">` : ""}
     </a></li>`;
   }
   return `<section id="lately" aria-labelledby="latest-heading">
-    <h2 class="sparkles" id="latest-heading"><span>What I’ve been doing lately</span></h2>
+    ${banner("latest-heading", "What I’ve been doing lately", animatedIcon("recap", 3.2))}
     <div class="dispatch" id="radio">
       <span class="strip" aria-hidden="true">${plane("radio")}${plane("radio-idle")}</span>
       <h3>Listening now</h3>
@@ -96,7 +126,7 @@ function experience(card) {
     ${items.map(item => `<p>${item}</p>`).join("\n")}`).join("\n");
   return `<article id="${employerId(org)}" aria-labelledby="${card.id}-name">
     ${animatedIcon(...illustration[card.id])}
-    <h3 id="${card.id}-name">${org}</h3>
+    <h3 id="${card.id}-name">${org}${card === CARDS[0] ? `<span class="new" aria-hidden="true">${plane("new", 0, 37)}</span>` : ""}</h3>
     <div class="record">
       ${roles}
       <p class="story">${card.lede}</p>
@@ -113,6 +143,7 @@ function experience(card) {
 export function render() {
   const { name, title, displayName, city, hobby, countryCode, summary, url, email, github, linkedin } = SITE;
   const greeting = `Hey, I’m ${displayName.split(" ")[0]}!`;
+  const news = `<span>${SITE.news.map(line => "*** " + line + " ").join("")}</span>`;
   const portraits = ["park", "castle", "river", "dinner"]
     .map((id, i) => `<img class="portrait" src="${data("julio-" + id + ".webp", "image/webp")}" alt=""${i ? " hidden" : ""}>`)
     .join("");
@@ -128,7 +159,8 @@ export function render() {
     .replace("vt323.woff2", data("vt323.woff2", "font/woff2"))
     .replace("jersey10.ttf", data("jersey10.ttf", "font/ttf"));
   const scene = ["art/pixels.js", "art/masthead.js", "art/desk.js", "art/frog.js",
-    "art/stars.js", "art/cursor.js", "sounds.js", "previews.js", "chat.js", "lately.js", "night.js"]
+    "art/hopper.js", "art/stars.js", "art/cursor.js", "sounds.js", "previews.js", "chat.js", "lately.js",
+    "homepage.js", "night.js"]
     .map(source).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -146,7 +178,7 @@ export function render() {
   <meta property="og:url" content="${url}">
   <script type="application/ld+json">${JSON.stringify(person)}</script>
   <style>${styles}</style>
-  <noscript><style>figure, .city { display: none }</style></noscript>
+  <noscript><style>figure, .city, .parade { display: none }</style></noscript>
 </head>
 <body>
   <canvas aria-hidden="true"></canvas>
@@ -167,6 +199,7 @@ export function render() {
         <img id="candle" src="${data("skull.webp", "image/webp")}" alt="" hidden>
       </h1>
     </header>
+    <p class="ticker" aria-hidden="true">${news}${news}</p>
     <div class="shift">
       <div class="intro">
         <h2 aria-label="${greeting}">
@@ -195,10 +228,12 @@ export function render() {
       <a href="mailto:${email}">${animatedIcon("letter", 0.96, [-14, 0, 11])}Email me</a>
     </nav>
     <section id="experience" aria-labelledby="history">
-      <h2 class="sparkles" id="history">Experience</h2>
+      ${banner("history", "Experience", animatedIcon("master", 3))}
       ${CARDS.filter(card => card.roles.length).map(experience).join("\n")}
     </section>
     ${lately()}
+    <div class="parade" aria-hidden="true"></div>
+    <p class="works">This page is always under construction</p>
   </main>
   <footer>
     <div class="planets signature">
@@ -206,7 +241,25 @@ export function render() {
       <a href="#${employerId(SITE.projectName)}" data-cursor="d20">${animatedIcon("master", 3)}${hobby}</a>
       <button type="button" class="city" aria-haspopup="dialog" data-cursor="rio">${animatedIcon("rio-world", 5.28)}${city}, ${countryCode}</button>
     </div>
+    ${badges()}
+    <div class="webring">
+      <p>This site is in the Frog Ring</p>
+      <a href="${SITE.scoutUrl}" aria-label="Previous site, ${SITE.workProduct}">&lt;&lt; Previous</a>
+      <a id="random" href="${SITE.companyUrl}" aria-label="Random site">Random</a>
+      <a href="${SITE.product}" aria-label="Next site, ${SITE.projectName}">Next &gt;&gt;</a>
+    </div>
+    <p class="counter" hidden>
+      <span class="odometer" aria-hidden="true"></span>
+      <span class="sr"></span>
+      <span class="unit">people have stopped by</span>
+    </p>
+    <div class="papers" role="group" aria-labelledby="papers-label" hidden>
+      <span id="papers-label">Wallpaper</span>
+      ${["arcane", "dungeon", "pond", "space"].map((paper, i) =>
+    `<button type="button" data-paper="${paper}" aria-label="${paper[0].toUpperCase() + paper.slice(1)}" aria-pressed="${!i}"></button>`).join("\n      ")}
+    </div>
     <a class="back" href="#top">Back to top</a>
+    <p><a class="source" href="${SITE.source}">View source on GitHub</a></p>
     <dialog aria-labelledby="postcard">
       <form method="dialog"><button aria-label="Close postcard">×</button></form>
       <h2 id="postcard">Greetings from ${city}!</h2>

@@ -25,5 +25,6 @@ Julio runs tabletop games in Rio de Janeiro. His homepage mixes that part of his
 with his work. The wizard frog types at a CRT, the die works, and the footer links back
 to the jobs behind the stories. Visitors can read every role without playing with the art.
 
-There is no CMS, contact form, tracking script or separate CV page. The saved page
-works offline. On the hosted site the radio and posts can update from their providers.
+There is no CMS, contact form, tracking script or separate CV page. The visitor counter
+adds one per browser and stores nothing else about the reader. The saved page works
+offline. On the hosted site the radio and posts can update from their providers.
