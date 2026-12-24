@@ -791,7 +791,8 @@ def check_metal(browser):
     }""")
     page.wait_for_function("document.querySelector('#damage').value.startsWith('The pool froze into a record.')")
     assert "undefined" not in page.evaluate("said")
-    page.wait_for_function("document.elementFromPoint(300, 62).closest('.grill')")
+    # Twelve frames in a row, so the record has stopped arriving.
+    page.wait_for_function("(window.held = document.elementFromPoint(300, 62).closest('.grill') ? (window.held || 0) + 1 : 0) > 12")
     names = "() => [...document.querySelectorAll('.grill button')].map(b => b.getAttribute('aria-label')).join()"
     before = page.evaluate(names)
     page.mouse.click(300, 62)
@@ -808,7 +809,10 @@ def check_metal(browser):
     assert page.evaluate("scrollY") == 260
     page.go_forward()
     page.wait_for_selector("body.broken", state="attached")
-    # Forward again before the page has finished mending.
+    # Forward again before the page has finished mending, when the browser has already scrolled for the metal side.
+    page.evaluate("history.scrollRestoration = 'auto'")
+    page.evaluate(drop, 2)
+    page.wait_for_function("document.querySelector('#damage').value.startsWith('The teeth twist')")
     page.evaluate("""() => {
       said.length = 0;
       addEventListener("popstate", () => history.forward(), { once: true });
@@ -818,6 +822,7 @@ def check_metal(browser):
     assert page.url.endswith("#chrome") and not page.locator("main").is_visible()
     page.go_back()
     page.wait_for_selector("body:not(.broken)", state="attached")
+    assert page.evaluate("scrollY") == 260
 
     # Without motion one hit opens it, and a direct visit works too.
     page.emulate_media(reduced_motion="reduce")

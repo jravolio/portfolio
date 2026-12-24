@@ -345,7 +345,9 @@ function setupMetal(sound, track) {
     disarm();
     status.value = "The site is back together.";
     hammer.focus({ preventScroll: true });
-    if (window.location.hash === "#chrome") visit();
+    if (window.location.hash !== "#chrome") return;
+    window.scrollTo(0, scroll);
+    visit();
   }
 
   hammer.onclick = () => {
