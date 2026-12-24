@@ -32,7 +32,7 @@ function setupSounds(recording) {
     const hush = new window.Audio(recording);
     hush.muted = true;
     hush.oncanplaythrough = () => hush.play().then(() => hush.pause(), () => {}).then(resolve);
-    window.setTimeout(resolve, 600);
+    window.setTimeout(resolve, 1500);
   });
   const wake = async () => {
     if (!audio && "AudioSinkInfo" in window) await warm();

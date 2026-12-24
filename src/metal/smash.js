@@ -55,7 +55,7 @@ function setupMetal(sound, drawHammer, song, type) {
   /** @type {Promise<void>} */
   let ready;
   let rehearsed = false, quiet = 0;
-  /** A shader in the making holds the screen, so none is built while a hit lands. */
+  /** A shader in the making holds the screen, so none is built while the first hit lands. */
   const rest = async () => { while (window.performance.now() < quiet) await pause(); };
 
   function close() {
@@ -304,7 +304,7 @@ function setupMetal(sound, drawHammer, song, type) {
     if (mode !== "armed" || busy || !world) return;
     const mine = turn;
     busy = true;
-    quiet = window.performance.now() + 1000;
+    if (!hits) quiet = window.performance.now() + 1000;
     document.documentElement.classList.add("cracked");
     measure();
     if (!reduced.matches) {

@@ -1166,7 +1166,7 @@ def check_waiting(browser):
     page.wait_for_selector("body.broken", state="attached")
     page.wait_for_function("document.querySelectorAll('.grill button')[8].getAttribute('aria-label') === 'Step 9, top, chrome hat'")
 
-    # No other shader is built between a hit and its crack, because that would hold the crack back.
+    # No other shader is built between the first hit and its crack, because that would hold the crack back.
     page.go_back()
     page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
     # Firefox can't say when a shader is ready, and asking for one waits for it.
