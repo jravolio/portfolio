@@ -89,12 +89,12 @@ function setupMetal(sound, track) {
 
     const { pose } = world, turn = (state.depth - was) * -5.5, back = pose.scratch * (1 - Math.exp(-dt * 5));
     pose.scratch = Math.max(-9, Math.min(9, pose.scratch + turn - back));
-    if (dt) booth?.drag(1 - (turn - back) / dt / (Math.PI * 2 / 16 / sixteenth));
+    if (dt && Math.abs(turn) + Math.abs(back) > 1e-5) booth?.drag(1 - (turn - back) / dt / (Math.PI * 2 / 16 / sixteenth));
 
     const met = at => was < at && state.depth >= at, loud = sound.muted() ? undefined : booth;
     if (met(plunge)) loud?.splash();
     if (met(landing)) { state.jolt = .7; loud?.land(); }
-    if (met(snap)) { state.jolt = 1; state.pulse = 1; loud?.smash(3); }
+    if (met(snap)) { state.jolt = 1; state.pulse = 1; loud?.smash(2.2); }
     if (!met(floors)) return;
     state.jolt = 1;
     for (const tooth of world.teeth) tooth.light = 1;

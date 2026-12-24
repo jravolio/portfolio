@@ -74,6 +74,7 @@ function makeBooth({ context, out }, teeth, track) {
     gate.gain.setValueAtTime(1, at + length);
     gate.gain.linearRampToValueAtTime(0, at + length + seam);
     platter.connect(source.playbackRate);
+    source.onended = () => platter.disconnect(source.playbackRate);
     source.connect(gate).connect(strip);
     source.start(at, lead + piece * length);
     source.stop(at + length + seam);
@@ -213,9 +214,9 @@ function makeBooth({ context, out }, teeth, track) {
   }
   return {
     smash, clank, chop, muffle, splash, land,
-    /** @param {ReturnType<typeof unravel>} next2 */
-    follow(next2) {
-      way = next2;
+    /** @param {ReturnType<typeof unravel>} place */
+    follow(place) {
+      way = place;
       mix = way.song;
       const now = context.currentTime, set = (param, to) => param.setTargetAtTime(to, now, .04);
       set(strip.gain, mix);
