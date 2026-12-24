@@ -13,7 +13,7 @@ function setupChat(messages) {
   /** @param {() => void} then @param {number} ms */
   function wait(then, ms, missed = false) {
     timer = window.setTimeout(() => {
-      const seen = button.offsetParent;
+      const seen = button.offsetParent && !document.body.classList.contains("held");
       if (seen && !missed) then(); else wait(then, ms, !seen);
     }, missed ? 250 : ms);
   }

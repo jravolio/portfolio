@@ -14,7 +14,8 @@ Read [Design](DESIGN.md) and [Product](PRODUCT.md) before editing the interface.
 3. Keep the names and artwork original. No campaign characters, maps or game assets.
 4. Keep a single visible, decorative canvas behind the page. Draw into offscreen buffers
    when a sprite needs compositing. Follow the system motion preference. The metal side
-   adds a WebGL canvas on the hammer’s first press or a visit to `#chrome`.
+   adds a WebGL canvas on the hammer’s first press or a visit to `#chrome`, and lays a
+   picture of the page over it at the end. Load its code and its song only then.
 5. The scene never carries a fact. Keep the content and destinations in the HTML generated
    by `scripts/render.mjs`. The canvas is `aria-hidden`.
 6. Keep Spotify and X credentials on the server. Never include local environment files or

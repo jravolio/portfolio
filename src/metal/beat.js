@@ -9,7 +9,7 @@ const melody = new Map([
   [32, -7], [35, -3], [38, 0], [42, 3], [46, 0], [48, -2], [51, 2], [54, 5], [58, 4], [62, -1],
 ]);
 
-/** Glass, hammer and whatever the teeth say, all synthesized. @param {Desk} desk @param {{metal: number}[]} teeth @param {string} track */
+/** Glass, hammer and whatever the teeth say, all synthesized. @param {Desk} desk @param {{metal: number}[]} teeth @param {Promise<string>} track */
 function makeBooth({ context, out }, teeth, track) {
   const rate = context.sampleRate;
   const noise = context.createBuffer(1, rate * 2, rate);
@@ -59,10 +59,10 @@ function makeBooth({ context, out }, teeth, track) {
     for (let k = 0; k < 90; k++) specks[at + k] += (Math.random() * 2 - 1) * loud * Math.exp(-k / 14);
   }
   const crackle = loop(dust, "highpass", 900, .5, master), whirl = loop(noise, "bandpass", 300, 3, room), rub = loop(noise, "bandpass", 900, 4, master);
-  context.decodeAudioData(Uint8Array.from(window.atob(track.split(",")[1]), c => c.charCodeAt(0)).buffer).then(buffer => {
+  track.then(data => context.decodeAudioData(Uint8Array.from(window.atob(data.split(",")[1]), c => c.charCodeAt(0)).buffer)).then(buffer => {
     lead = buffer.getChannelData(0).findIndex(level => Math.abs(level) > .1) / buffer.sampleRate - .0008;
     song = buffer;
-  });
+  }, window.console.error);
 
   /** @param {number} piece */
   function chop(piece, at = context.currentTime + .004) {

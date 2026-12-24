@@ -157,6 +157,20 @@ function metalSide() {
   </section>`;
 }
 
+export function sides() {
+  const metal = ["fracture", "snapshot", "shaders", "mouth-shaders", "record-shaders", "gl", "lettering", "drift", "vinyl", "record", "mouth", "beat", "grill", "world", "smash"]
+    .map(name => source(`metal/${name}.js`)).join("\n");
+  const type = { poster: data("archivo-poster.woff2", "font/woff2"), text: data("archivo-text.woff2", "font/woff2") };
+  return {
+    "metal.js": `(() => {
+"use strict";
+${metal}
+window.metal = (sound, drawHammer, song) => setupMetal(sound, drawHammer, song, ${JSON.stringify(type)});
+})();`,
+    "song.js": `window.song = "${data("phonk-ish.mp3", "audio/mpeg")}";`,
+  };
+}
+
 export function render() {
   const { name, title, displayName, city, hobby, countryCode, summary, url, email, github, linkedin } = SITE;
   const greeting = `Hey, I’m ${displayName.split(" ")[0]}!`;
@@ -171,17 +185,13 @@ export function render() {
     sameAs: [github, linkedin], worksFor: { "@type": "Organization", name: CARDS[0].roles[0].org },
   };
   const styles = (source("style.css") + source("metal.css"))
-    .replace("archivo-poster.woff2", data("archivo-poster.woff2", "font/woff2"))
-    .replace("archivo-text.woff2", data("archivo-text.woff2", "font/woff2"))
     .replace("julio-x.jpg", data("julio-x.jpg", "image/jpeg"))
     .replace(/url\("([\w/-]+\.png)"\)/g, (_, file) => `url("${data(file, "image/png")}")`)
     .replace("vt323.woff2", data("vt323.woff2", "font/woff2"))
     .replace("jersey10.ttf", data("jersey10.ttf", "font/ttf"));
   const scene = ["art/pixels.js", "art/masthead.js", "art/desk.js", "art/frog.js",
     "art/hopper.js", "art/stars.js", "art/cursor.js", "sounds.js", "previews.js", "chat.js", "lately.js",
-    "homepage.js", "night.js",
-    "metal/fracture.js", "metal/snapshot.js", "metal/shaders.js", "metal/mouth-shaders.js", "metal/record-shaders.js", "metal/gl.js", "metal/lettering.js",
-    "metal/drift.js", "metal/vinyl.js", "metal/record.js", "metal/mouth.js", "metal/beat.js", "metal/grill.js", "metal/world.js", "metal/smash.js"]
+    "homepage.js", "night.js", "hammer.js"]
     .map(source).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -295,7 +305,7 @@ export function render() {
   <script type="module">${scene}
 const sound = setupSounds("${data("mouse-click.wav", "audio/wav")}");
 setupChat(${JSON.stringify(SITE.messages)});
-setupMetal(sound, "${data("phonk-ish.mp3", "audio/mpeg")}");</script>
+setupHammer(sound);</script>
 </body>
 </html>`;
 }

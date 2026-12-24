@@ -83,6 +83,7 @@ function run(view, heading, studio, parade, wordmark, skull) {
   const clearings = document.querySelectorAll(".intro, .studio, .planets, #experience, #lately, .parade, .works, .badges, .webring");
   // The metal side covers the page, so the desk rests until it returns.
   const away = () => surface.hidden;
+  const held = () => document.body.classList.contains("held");
   function layout() {
     if (away()) return;
     const bounds = surface.getBoundingClientRect();
@@ -133,6 +134,7 @@ function run(view, heading, studio, parade, wordmark, skull) {
 
   function step(now) {
     request = requestAnimationFrame(step);
+    if (held()) return;
     if (now - last < 1000 / 30 - 1 && window.scrollY === paintedScroll) return;
     const dt = Math.min((now - last) / 1000, .08);
     if (!away()) time += dt;

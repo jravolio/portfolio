@@ -731,7 +731,24 @@ def check_metal(browser):
     side = page.locator("#chrome")
     teeth = side.locator(".grill button")
     label = "text => document.querySelectorAll('.grill button')[7].getAttribute('aria-label') === text"
+    # The homepage carries none of it. A download that fails puts the hammer back.
+    parts = "[...document.scripts].map(script => script.src.split('/').pop()).filter(Boolean).join()"
+    assert page.evaluate(parts) == "" and not page.evaluate("window.metal")
+    page.evaluate("""() => {
+      const append = document.head.append;
+      document.head.append = script => { script.src = "gone.js"; append.call(document.head, script); };
+      window.mend = () => { document.head.append = append; };
+      window.presses = [];
+      const hammer = document.querySelector("#hammer");
+      new MutationObserver(() => presses.push(hammer.getAttribute("aria-pressed"))).observe(hammer, { attributeFilter: ["aria-pressed"] });
+    }""")
     hammer.click()
+    page.wait_for_function("presses.join() === 'true,false'")
+    assert not page.locator(".shield").count() and page.evaluate(parts) == ""
+    page.evaluate("mend()")
+    page.mouse.move(300, 200)
+    hammer.click()
+    page.locator(".shield").wait_for()
     page.keyboard.press("Escape")
     assert not page.locator(".shield").count() and side.is_hidden()
     assert page.evaluate("document.activeElement.id") == "hammer"
@@ -745,6 +762,10 @@ def check_metal(browser):
     for line in ["Cracked. Two more hits.", "Badly cracked. One more hit."]:
         page.mouse.click(290, 200)
         page.wait_for_function("text => document.querySelector('#damage').value === text", arg=line)
+        # The page holds its breath from the first hit.
+        ticker = page.evaluate("document.querySelector('.ticker span').getAnimations()[0].currentTime")
+        page.wait_for_timeout(200)
+        assert page.evaluate("document.querySelector('.ticker span').getAnimations()[0].currentTime") == ticker
     page.mouse.click(290, 200)
     page.wait_for_selector("body.broken", state="attached")
     assert page.url.endswith("#chrome") and not page.locator("main").is_visible()
@@ -847,24 +868,35 @@ def check_metal(browser):
     page.evaluate(drop, 7.95)
     page.wait_for_function("document.body.style.getPropertyValue('--home') === '1'")
     page.wait_for_timeout(500)
-    bio = {"x": 60, "y": 0, "width": 480, "height": 120}
-    glass = page.screenshot(clip=bio)
-    # While it fades, the glass goes along with a visitor who keeps scrolling.
+    glass = page.screenshot()
+    # The glass goes along with a visitor who keeps scrolling. The page is held again as soon as it is let go.
     page.evaluate("""() => {
-      const metal = document.querySelector("#metal"), animate = metal.animate;
-      metal.animate = function (...args) {
-        const top = metal.getBoundingClientRect().top;
+      const metal = document.querySelector("#metal"), sheet = document.querySelector(".print");
+      new MutationObserver((_, watch) => {
+        if (metal.style.position !== "absolute") return;
+        watch.disconnect();
+        const tops = () => [metal, sheet].map(glass => glass.getBoundingClientRect().top), from = tops();
         scrollBy(0, 40);
-        window.carried = top - metal.getBoundingClientRect().top;
+        window.carried = tops().map((top, i) => from[i] - top).join();
         scrollBy(0, -40);
-        return animate.apply(this, args);
-      };
+      }).observe(metal, { attributeFilter: ["style"] });
+      new MutationObserver((_, watch) => {
+        if (document.body.classList.contains("held")) return;
+        watch.disconnect();
+        document.body.classList.add("held");
+      }).observe(document.body, { attributeFilter: ["class"] });
     }""")
     page.evaluate(drop, 8)
     page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
-    assert page.evaluate("carried") == 40 and not page.locator("#metal").get_attribute("style")
+    assert page.evaluate("carried") == "40,40"
+    assert not page.locator("#metal").get_attribute("style") and not page.locator(".print").count()
     assert "#" not in page.url and page.evaluate("scrollY") == 260
-    assert difference(page, glass, page.screenshot(clip=bio)) < 1
+    assert difference(page, glass, page.screenshot()) < .5
+    beat = page.evaluate("""() => {
+      document.body.classList.remove("held");
+      return document.querySelector(".strip img").getAnimations()[0].currentTime;
+    }""")
+    page.wait_for_function("beat => document.querySelector('.strip img').getAnimations()[0].currentTime > beat", arg=beat)
     # Coming back starts at the mouth, not at the end that would leave again.
     page.go_forward()
     page.wait_for_selector("body.broken", state="attached")
@@ -877,6 +909,7 @@ def check_metal(browser):
     page.emulate_media(reduced_motion="reduce")
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     hammer.click()
+    page.locator(".shield").wait_for()
     page.mouse.click(290, 200)
     page.wait_for_selector("body.broken", state="attached")
     page.reload()

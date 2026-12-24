@@ -1,4 +1,4 @@
-/* global openMetal, metalShaders, mouthShaders, makeMouth, shardMesh, shardStride, lerp */
+/* global sharpness, openMetal, metalShaders, mouthShaders, makeMouth, shardMesh, shardStride, lerp */
 /**
  * Everything drawn in liquid metal: the mouth, the pool under its skin and the flying glass.
  * @param {HTMLCanvasElement} canvas
@@ -131,7 +131,7 @@ function makeWorld(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const world = scene.flat.texture;
     if (state.full) {
-      print({ scene: world, haze: pools.haze.texture, page: photo, sheet, time, jolt: state.jolt, whole: state.focus });
+      print({ scene: world, haze: pools.haze.texture, time, jolt: state.jolt, whole: state.focus });
       draw();
     }
     if (!vertices) return;
@@ -161,12 +161,16 @@ function makeWorld(canvas) {
     },
     drip(x, y, force) { drip = [x / width, 1 - y / height, .09, force]; },
     spark(x, y) { blows.push({ x, y, seed: Math.random() * 90, age: 0 }); },
+    lie() {
+      const scale = sheet[2] * width / paper[0];
+      return [(width - paper[0] * scale) / 2, (height * (1 - sheet[1]) - paper[1] * scale) / 2, scale];
+    },
     /** @param {HTMLCanvasElement} picture */
     glaze(picture) {
       gl.bindTexture(gl.TEXTURE_2D, photo);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
       gl.generateMipmap(gl.TEXTURE_2D);
-      paper = [picture.width, picture.height].map(size => size / Math.min(2, window.devicePixelRatio));
+      paper = [picture.width, picture.height].map(size => size / sharpness());
     },
     /** @param {Parameters<typeof shardMesh>[0]} shards @param {[number, number]} hit */
     fit(shards, hit) {

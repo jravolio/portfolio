@@ -1,4 +1,4 @@
-/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite, unravel, floors, plunge, landing, snap, joined, ease, lerp */
+/* global makeWorld, makeBooth, makeGrill, sixteenth, makeCamera, readBeats, setBeats, sharpness, breakGlass, shardCentre, unravel, floors, plunge, landing, snap, joined, ease, lerp */
 const chapters = [
   "The teeth sit in the mouth.",
   "The teeth come loose.",
@@ -10,16 +10,18 @@ const chapters = [
   "The pieces line up into the page you broke.",
 ];
 
-/** @param {ReturnType<typeof setupSounds>} sound @param {string} track */
-function setupMetal(sound, track) {
+/**
+ * @param {ReturnType<typeof setupSounds>} sound @param {(svg: Element | null) => void} drawHammer
+ * @param {() => Promise<string>} song @param {Record<string, string>} type
+ */
+function setupMetal(sound, drawHammer, song, type) {
   const hammer = /** @type {HTMLButtonElement} */ (document.querySelector("#hammer"));
   const side = /** @type {HTMLElement} */ (document.querySelector("#chrome"));
   const status = /** @type {HTMLOutputElement} */ (document.querySelector("#damage"));
   const scene = /** @type {HTMLCanvasElement} */ (document.querySelector("canvas"));
   const page = /** @type {HTMLElement[]} */ ([document.querySelector("main"), document.querySelector("footer"), scene]);
-  if (!("WebGL2RenderingContext" in window)) return;
-  hammer.hidden = false;
-  paintPointer(hammer.querySelector("svg"), hammerSprite);
+  document.fonts.add(new window.FontFace("Archivo Poster", `url(${type.poster})`, { style: "italic", weight: "700" }));
+  document.fonts.add(new window.FontFace("Archivo", `url(${type.text})`, { style: "italic", weight: "400 600", display: "swap" }));
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
@@ -37,13 +39,16 @@ function setupMetal(sound, track) {
   let grill;
   /** @type {ReturnType<typeof makeBooth> | undefined} */
   let booth;
-  /** @type {Promise<HTMLCanvasElement> | undefined} */
-  let photo;
+  const camera = makeCamera(scene);
+  /** @type {HTMLCanvasElement | undefined} */
+  let print;
+  /** @type {ReturnType<typeof readBeats>} */
+  let beats = [];
   /** @type {{points: [number, number][], loose: boolean, start: number}[]} */
   let shards = [];
   let mode = "whole", hits = 0, scroll = 0, blast = 0, busy = false;
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
-  let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0;
+  let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0, shots = 0;
 
   function prepare() {
     if (world) return true;
@@ -130,7 +135,7 @@ function setupMetal(sound, track) {
       if (landed) {
         state.focus = lerp(grown, 1, ease(0, .9, rewind));
         world.sink();
-        if (rewind === 1) fade();
+        if (rewind === 1) unveil();
       } else {
         state.clock = blast + 2.3 * (1 - rewind) ** 2;
         state.strain = 1 - rewind ** 6;
@@ -139,7 +144,15 @@ function setupMetal(sound, track) {
     } else state.clock += dt;
     if (mode === "broken" && state.clock > blast + 3.4 && shards.length) world.fit([], [0, 0]);
     world.advance(dt);
-    world.paint();
+    lay();
+    if (print?.style.opacity !== "1") world.paint();
+  }
+  function lay() {
+    if (!world || !print) return;
+    const seen = reduced.matches ? 0 : ease(.55, 1, world.state.focus), [x, y, scale] = world.lie();
+    print.hidden = !seen;
+    print.style.opacity = String(seen);
+    print.style.transform = seen === 1 ? "none" : `translate(${x}px, ${y}px) scale(${scale})`;
   }
   function run() {
     cancelAnimationFrame(request);
@@ -153,26 +166,33 @@ function setupMetal(sound, track) {
     request = requestAnimationFrame(loop);
   }
 
-  function shoot() {
-    photo = photographPage(scene, Math.max(tall, window.innerHeight));
-    photo.catch(() => { /* The first hit reports a missing picture. */ });
+  const height = () => Math.max(tall, window.innerHeight);
+  function hold() {
+    if (document.body.classList.contains("held")) return;
+    beats = readBeats();
+    document.body.classList.add("held");
   }
-
-  function expose() {
-    scene.dispatchEvent(new window.Event("redraw"));
-    shoot();
-    photo?.then(picture => {
-      if (mode !== "broken") return;
-      world?.glaze(picture);
-      if (reduced.matches) tick(0);
-    }, () => {});
+  async function shoot() {
+    hold();
+    const shot = ++shots, picture = await camera.shoot(height(), beats);
+    if (shot !== shots || !world) return;
+    world.glaze(picture);
+    print?.remove();
+    print = picture;
+    print.className = "print";
+    print.hidden = true;
+    print.setAttribute("aria-hidden", "true");
+    Object.assign(print.style, { width: `${picture.width / sharpness()}px`, height: `${picture.height / sharpness()}px` });
+    canvas.after(print);
   }
   function develop() {
     if (mode !== "broken" || !document.body.classList.contains("ready")) return;
     const at = window.scrollY;
     for (const part of page) part.hidden = false;
     window.scrollTo(0, scroll);
-    expose();
+    setBeats(beats);
+    scene.dispatchEvent(new window.Event("redraw"));
+    shoot().then(() => { if (reduced.matches) tick(0); }, window.console.error);
     for (const part of page) part.hidden = true;
     window.scrollTo(0, at);
   }
@@ -180,7 +200,7 @@ function setupMetal(sound, track) {
 
   async function listen() {
     const desk = await sound.open();
-    if (desk && world) booth ??= makeBooth(desk, world.teeth, track);
+    if (desk && world) booth ??= makeBooth(desk, world.teeth, song());
   }
   /** @param {number} delay */
   async function drop(delay) {
@@ -198,7 +218,7 @@ function setupMetal(sound, track) {
     hammer.setAttribute("aria-pressed", "true");
     document.body.append(shield);
     status.value = "Hammer ready. Hit the page three times.";
-    if (!reduced.matches) shoot();
+    if (!reduced.matches) camera.load(height());
     listen();
   }
 
@@ -210,7 +230,10 @@ function setupMetal(sound, track) {
     document.documentElement.classList.remove("cracked");
     shield.remove();
     cancelAnimationFrame(request);
-    photo = undefined;
+    shots++;
+    print?.remove();
+    print = undefined;
+    document.body.classList.remove("held");
     landed = leaving = false;
     chapter = 0;
     document.body.style.removeProperty("--home");
@@ -228,7 +251,7 @@ function setupMetal(sound, track) {
     if (!mallet) {
       tool.setAttribute("class", "mallet");
       tool.setAttribute("viewBox", "0 0 24 24");
-      paintPointer(tool, hammerSprite);
+      drawHammer(tool);
       /** @type {SVGElement} */ (tool).style.translate = `${x - 1}px ${y - 1}px`;
       document.body.append(tool);
     }
@@ -252,15 +275,12 @@ function setupMetal(sound, track) {
     if (reduced.matches) return open(true);
     busy = true;
     swing(x, y, mouse);
-    if (!photo) shoot();
     const impact = new Promise(resolve => window.setTimeout(resolve, 118));
-    let picture = null;
-    try { [picture] = await Promise.all([photo, impact]); } catch { await impact; }
+    try { await Promise.all([hits ? null : shoot(), impact]); } catch (error) { window.console.error(error); }
     busy = false;
     if (mode !== "armed") return;
-    if (!picture) return open(true);
+    if (!print) return open(true);
     if (!hits) {
-      world.glaze(picture);
       world.state.clock = 0;
       const h = window.innerHeight;
       shards = [{ points: [[0, 0], [wide, 0], [wide, h], [0, h]], loose: false, start: 1e6 }];
@@ -308,10 +328,11 @@ function setupMetal(sound, track) {
     hammer.setAttribute("aria-pressed", "false");
     hammer.setAttribute("aria-label", "Put the site back together");
     document.documentElement.classList.remove("cracked");
-    if (!still) expose();
+    hold();
     for (const part of page) part.hidden = true;
     side.hidden = false;
     document.body.classList.add("broken");
+    document.body.style.setProperty("--rise", `${-scroll}px`);
     window.scrollTo(0, 0);
     goal = 0;
     length = document.documentElement.scrollHeight;
@@ -338,10 +359,12 @@ function setupMetal(sound, track) {
     side.hidden = true;
     for (const part of page) part.hidden = false;
     window.scrollTo(0, scroll);
+    setBeats(beats);
     measure();
     hammer.setAttribute("aria-label", "Hammer");
     grown = world.state.focus;
-    if (reduced.matches || grown === 1 || !landed && !shards.length) return fade();
+    if (grown === 1 && !reduced.matches) return unveil();
+    if (reduced.matches || !landed && !shards.length) return fade();
     mode = "mending";
     rewind = 0;
     if (landed) return run();
@@ -351,8 +374,18 @@ function setupMetal(sound, track) {
   }
   function fade() {
     mode = "fading";
-    if (grown === 1) Object.assign(canvas.style, { position: "absolute", top: `${window.scrollY}px`, bottom: "auto" });
     canvas.animate({ opacity: [1, 0] }, { duration: 200 }).onfinish = settle;
+  }
+  async function unveil() {
+    mode = "fading";
+    for (const glass of [canvas, print]) if (glass) Object.assign(glass.style, { position: "absolute", top: `${window.scrollY}px`, bottom: "auto" });
+    const seen = [...document.images].filter(image => {
+      const box = image.getBoundingClientRect();
+      return box.width && box.bottom > 0 && box.top < window.innerHeight;
+    });
+    const late = new Promise(resolve => window.setTimeout(resolve, 400));
+    await Promise.race([late, Promise.all(seen.map(image => image.decode().catch(() => {})))]);
+    requestAnimationFrame(() => requestAnimationFrame(settle));
   }
   function settle() {
     if (!world) return;
@@ -371,14 +404,14 @@ function setupMetal(sound, track) {
     mend();
   }
 
-  hammer.onclick = () => {
+  function press() {
     if (mode === "whole") {
       arm();
       shield.focus({ preventScroll: true });
     } else if (mode === "armed") disarm();
     else if (mode === "broken") goBack();
-  };
-  side.querySelector(".repair")?.addEventListener("click", () => hammer.click());
+  }
+  side.querySelector(".repair")?.addEventListener("click", press);
   /** A mouse hits on the way down and a finger on a tap. Keyboards land around the middle. @param {HTMLElement} target @param {(x: number, y: number, mouse: boolean) => void} blow */
   function hittable(target, blow) {
     // Safari's clicks do not say which pointer made them.
@@ -412,14 +445,8 @@ function setupMetal(sound, track) {
     pointer.y = event.clientY;
     if (pointer.px < -1e3) { pointer.px = pointer.x; pointer.py = pointer.y; }
   });
-  let settleScroll = 0;
   window.addEventListener("scroll", () => {
     if (mode === "broken" && reduced.matches) tick(0);
-    if (mode === "armed" && !hits) {
-      photo = undefined;
-      window.clearTimeout(settleScroll);
-      settleScroll = window.setTimeout(() => { if (mode === "armed" && !hits && !photo && !reduced.matches) shoot(); }, 140);
-    }
   }, { passive: true });
   let refit = 0;
   window.addEventListener("resize", () => {
@@ -430,7 +457,7 @@ function setupMetal(sound, track) {
       const moved = measure();
       // A phone's address bar resizes the window while its visitor picks a spot.
       if (mode === "armed" && !hits) {
-        if (!reduced.matches) shoot();
+        if (!reduced.matches) camera.load(height());
         return;
       }
       if (!moved) return;
@@ -465,4 +492,5 @@ function setupMetal(sound, track) {
     open(true);
   }
   if (window.location.hash === "#chrome") visit();
+  return { press };
 }

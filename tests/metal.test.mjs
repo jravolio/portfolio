@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
-import { render } from "../scripts/render.mjs";
+import { runInNewContext, Script } from "node:vm";
+import { render, sides } from "../scripts/render.mjs";
 
 const source = name => readFileSync(new URL(`../src/metal/${name}.js`, import.meta.url), "utf8");
 
@@ -170,4 +170,12 @@ test("the metal side waits hidden with a control for every tooth", () => {
   assert.equal(side.split('<div class="jaw"')[0].match(/<button /g).length, 32);
   assert.match(side, /role="slider" tabindex="0" aria-label="Jaw"/);
   assert.match(side, /class="repair">Put the site back together</);
+});
+
+test("a visitor who leaves the hammer alone downloads none of the metal side", () => {
+  const page = render(), parts = sides();
+  assert.doesNotMatch(page, /audio\/mpeg|function setupMetal|gl_Position|url\(.*archivo/);
+  assert.deepEqual(Object.keys(parts), ["metal.js", "song.js"]);
+  for (const part of Object.values(parts)) new Script(part);
+  assert.match(parts["song.js"], /^window\.song = "data:audio\/mpeg;base64,/);
 });
