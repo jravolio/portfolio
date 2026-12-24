@@ -43,7 +43,7 @@ function setupMetal(sound, track) {
   let shards = [];
   let mode = "whole", hits = 0, scroll = 0, blast = 0, busy = false;
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
-  let landed = false, chapter = 0;
+  let landed = false, chapter = 0, goal = 0, length = 0;
 
   function prepare() {
     if (world) return true;
@@ -76,8 +76,10 @@ function setupMetal(sound, track) {
   function descend(dt) {
     if (!world) return;
     const { state } = world;
-    const way = document.documentElement.scrollHeight - window.innerHeight;
-    const goal = way - window.scrollY < 2 ? floors : floors * Math.max(0, window.scrollY / way);
+    const long = document.documentElement.scrollHeight, way = long - window.innerHeight;
+    if (long !== length) window.scrollTo(0, way * goal / floors);
+    length = long;
+    goal = way - window.scrollY < 2 ? floors : floors * Math.max(0, window.scrollY / way);
     const gap = goal - state.depth, was = state.depth;
     if (reduced.matches) state.depth = Math.round(goal);
     else state.depth = Math.abs(gap) < 4e-4 ? goal : state.depth + gap * (1 - Math.exp(-dt * 11));
@@ -103,7 +105,7 @@ function setupMetal(sound, track) {
 
   function loop(now) {
     request = requestAnimationFrame(loop);
-    const dt = Math.min(.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(.05, (now - last) / 1000));
     last = now;
     tick(dt);
   }
@@ -299,6 +301,8 @@ function setupMetal(sound, track) {
     document.body.classList.add("broken");
     document.documentElement.classList.remove("cracked");
     window.scrollTo(0, 0);
+    goal = 0;
+    length = document.documentElement.scrollHeight;
     measure();
     state.full = true;
     silence = -1.05;
@@ -341,6 +345,7 @@ function setupMetal(sound, track) {
     disarm();
     status.value = "The site is back together.";
     hammer.focus({ preventScroll: true });
+    if (window.location.hash === "#chrome") visit();
   }
 
   hammer.onclick = () => {
@@ -373,7 +378,11 @@ function setupMetal(sound, track) {
     });
   }
   hittable(shield, strike);
-  document.addEventListener("keydown", event => { if (event.key === "Escape" && mode === "armed") disarm(); });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || mode !== "armed") return;
+    disarm();
+    hammer.focus({ preventScroll: true });
+  });
   window.addEventListener("popstate", () => {
     if (window.location.hash === "#chrome") visit();
     else mend();
@@ -424,6 +433,8 @@ function setupMetal(sound, track) {
     if (mode === "broken") mend();
     disarm();
     hammer.hidden = true;
+    canvas.remove();
+    world = null;
   });
   sound.onchange = () => {
     if (mode === "armed" && !sound.muted()) listen();
@@ -433,7 +444,7 @@ function setupMetal(sound, track) {
   };
 
   function visit() {
-    if (mode !== "whole" || !prepare()) return;
+    if (mode !== "whole" || hammer.hidden || !prepare()) return;
     open(true);
   }
   if (window.location.hash === "#chrome") visit();

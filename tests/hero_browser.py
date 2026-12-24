@@ -699,6 +699,18 @@ def check_metal(browser):
     page.set_default_timeout(20000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script("""
+      window.played = 0;
+      for (const kind of [AudioBufferSourceNode, OscillatorNode]) {
+        const start = kind.prototype.start;
+        kind.prototype.start = function (...args) { window.played++; return start.apply(this, args); };
+      }
+      window.said = [];
+      addEventListener("DOMContentLoaded", () => {
+        const status = document.querySelector("#damage");
+        new MutationObserver(() => window.said.push(status.value)).observe(status, { childList: true, characterData: true, subtree: true });
+      });
+    """)
     page.goto(SITE)
     page.wait_for_selector("body.ready", state="attached")
     hammer = page.locator("#hammer")
@@ -708,7 +720,10 @@ def check_metal(browser):
     hammer.click()
     page.keyboard.press("Escape")
     assert not page.locator(".shield").count() and side.is_hidden()
+    assert page.evaluate("document.activeElement.id") == "hammer"
     hammer.click()
+    # The way back has to find the spot where the page broke, without the browser's help.
+    page.evaluate("history.scrollRestoration = 'manual'; scrollTo(0, 260)")
     # A phone's address bar resizes the window, and the hammer stays in hand.
     page.set_viewport_size({"width": 600, "height": 440})
     page.wait_for_function("document.querySelector('#metal').height === 440")
@@ -720,6 +735,18 @@ def check_metal(browser):
     page.wait_for_selector("body.broken", state="attached")
     assert page.url.endswith("#chrome") and not page.locator("main").is_visible()
     assert page.get_by_role("heading", name="Run your mouth").evaluate("h => document.activeElement === h")
+    # The beat goes on by itself, rests while the tab is hidden and returns with it.
+    beating = "count => played > count + 12"
+    page.wait_for_function(beating, arg=page.evaluate("played"))
+    hide = """hidden => {
+      Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      return played;
+    }"""
+    quiet = page.evaluate(hide, True)
+    page.wait_for_timeout(500)
+    assert page.evaluate("played") == quiet
+    page.wait_for_function(beating, arg=page.evaluate(hide, False))
 
     assert teeth.count() == 32
     page.wait_for_function(label, arg="Step 8, top, bare")
@@ -754,8 +781,16 @@ def check_metal(browser):
     page.mouse.click(*resting(teeth.nth(7)))
     page.wait_for_function("text => document.querySelectorAll('.grill button')[7].getAttribute('aria-label') !== text", arg=before)
     # The beat turns with the record, and a blow still changes a step.
-    page.evaluate(drop, 5)
+    # A frame can carry an older time than the moment that asked for it.
+    page.evaluate("""() => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + 5000;
+      scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 5 / 7);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete performance.now;
+    }""")
     page.wait_for_function("document.querySelector('#damage').value.startsWith('The pool froze into a record.')")
+    assert "undefined" not in page.evaluate("said")
     page.wait_for_function("document.elementFromPoint(300, 62).closest('.grill')")
     names = "() => [...document.querySelectorAll('.grill button')].map(b => b.getAttribute('aria-label')).join()"
     before = page.evaluate(names)
@@ -770,9 +805,17 @@ def check_metal(browser):
     side.locator(".repair").click()
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     assert page.locator("main").is_visible() and side.is_hidden() and "#" not in page.url
-    assert page.evaluate("scrollY") == 0
+    assert page.evaluate("scrollY") == 260
     page.go_forward()
     page.wait_for_selector("body.broken", state="attached")
+    # Forward again before the page has finished mending.
+    page.evaluate("""() => {
+      said.length = 0;
+      addEventListener("popstate", () => history.forward(), { once: true });
+      history.back();
+    }""")
+    page.wait_for_function("said.includes('The page shattered. You are on the metal side.') && document.body.classList.contains('broken')")
+    assert page.url.endswith("#chrome") and not page.locator("main").is_visible()
     page.go_back()
     page.wait_for_selector("body:not(.broken)", state="attached")
 
@@ -785,8 +828,17 @@ def check_metal(browser):
     page.reload()
     page.wait_for_selector("body.broken.ready", state="attached")
     page.wait_for_function(label, arg="Step 8, top, bare")
-    teeth.nth(7).click()
-    page.wait_for_function(label, arg="Step 8, top, chrome hat")
+    # A bare tooth looks the same before it was ever capped and after its last cap.
+    box = teeth.nth(7).bounding_box()
+    face = {"x": box["x"] + box["width"] * .3, "y": box["y"] + box["height"] * .3, "width": box["width"] * .4, "height": box["height"] * .4}
+    looks = []
+    for metal in ["bare", "chrome hat", "ice roll", "gold clap", "blood 808", "bare"]:
+        page.wait_for_function(label, arg=f"Step 8, top, {metal}")
+        page.mouse.move(300, 20)
+        page.wait_for_timeout(100)
+        looks.append(page.screenshot(clip=face))
+        teeth.nth(7).evaluate("el => el.click()")
+    assert looks[0] == looks[5] != looks[1]
     page.set_viewport_size({"width": 390, "height": 844})
     page.wait_for_function("document.querySelector('.grill button').getBoundingClientRect().right > 0 && document.querySelector('#metal').width === 390")
     assert page.evaluate("document.documentElement.scrollWidth") == 390
@@ -797,9 +849,32 @@ def check_metal(browser):
     page.evaluate(drop, 6.9)
     page.wait_for_function("document.querySelector('#damage').value === 'The pieces line up into the page you broke.'")
     assert page.evaluate("document.documentElement.scrollWidth") == 390
+    # Turning the phone keeps the place in the story, and nothing covers the lower teeth.
+    page.set_viewport_size({"width": 640, "height": 360})
+    page.wait_for_function("document.querySelector('#metal').width === 640")
+    depth = "scrollY / (document.documentElement.scrollHeight - innerHeight) * 7"
+    page.wait_for_function(f"Math.abs({depth} - 6.9) < .02")
+    page.evaluate(drop, 0)
+    page.wait_for_function("!document.querySelector('.jaw').hidden")
+    side.locator(".liner").wait_for()
+    assert teeth.evaluate_all("""all => all.slice(16, 20).every(el => {
+      const box = el.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+    })""")
     side.locator(".repair").click()
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     assert page.locator("main").is_visible()
+    # Without a graphics context the way in is closed, not blank.
+    hammer.click()
+    page.mouse.click(290, 200)
+    page.wait_for_selector("body.broken", state="attached")
+    page.evaluate("document.querySelector('#metal').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+    page.wait_for_selector("body:not(.broken)", state="attached")
+    page.go_back()
+    page.go_forward()
+    page.set_viewport_size({"width": 600, "height": 400})
+    page.wait_for_timeout(300)
+    assert page.locator("main").is_visible() and side.is_hidden() and hammer.is_hidden()
     assert not errors, errors
     page.close()
 

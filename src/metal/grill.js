@@ -51,7 +51,7 @@ function makeGrill(side, world, hands) {
   function wear(pattern) {
     for (const timer of falling) window.clearTimeout(timer);
     [...pattern].forEach((metal, i) => {
-      Object.assign(teeth[i], { metal: Number(metal) || 0, pour: hands.still() ? 1 : 0, heat: 0 });
+      Object.assign(teeth[i], { metal: Number(metal) || 0, pour: hands.still() && Number(metal) ? 1 : 0, heat: 0 });
       buttons[i].setAttribute("aria-label", name(i));
     });
     waiting = new Set(hands.still() ? [] : teeth.keys());

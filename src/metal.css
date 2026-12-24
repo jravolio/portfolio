@@ -78,7 +78,7 @@ body.broken { background: #050102; text-shadow: none }
 }
 #chrome :is(.liner, .tools) { position: fixed; transition: opacity 160ms, visibility 160ms }
 #chrome.deep :is(.liner, .tools) { opacity: 0; visibility: hidden }
-#chrome .liner { bottom: 32px; left: 32px; max-width: 30ch }
+#chrome .liner { bottom: 32px; left: 32px; max-width: 30ch; pointer-events: none }
 #chrome .liner p + p { margin-top: 8px }
 #chrome .liner span { white-space: nowrap }
 #chrome b { font-weight: 600 }
