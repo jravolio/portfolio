@@ -57,25 +57,78 @@ function keepLines(part, copy) {
   let bottom = Infinity;
   while (texts.nextNode() && twins.nextNode()) {
     const text = /** @type {Text} */ (texts.currentNode), twin = /** @type {Text} */ (twins.currentNode);
-    twin.data = text.data.replace(/\s+|\S+/g, (word, at) => {
+    twin.data = text.data.replace(/\s+|\S+/g, (word, from) => {
       if (!word.trim()) return " ";
-      letter.setStart(text, at);
-      letter.setEnd(text, at + 1);
-      const box = letter.getBoundingClientRect(), fresh = box.top > bottom - box.height / 2;
-      if (!box.height) return word;
-      bottom = box.bottom;
-      return fresh ? "\n" + word : word;
+      letter.setStart(text, from);
+      letter.setEnd(text, from + word.length);
+      const broken = letter.getClientRects().length > 1;
+      return word.replace(broken ? /./gu : /^/, (sign, at) => {
+        letter.setStart(text, from + at);
+        letter.setEnd(text, from + at + 1);
+        const box = letter.getBoundingClientRect(), fresh = box.top > bottom - box.height / 2;
+        if (!box.height) return sign;
+        bottom = box.bottom;
+        return fresh ? "\n" + sign : sign;
+      });
     });
   }
   copy.style.cssText += "white-space:pre-line;text-wrap:nowrap";
 }
 
-/** @param {Element} part @param {HTMLElement} copy */
-function keepText(part, copy) {
-  const { lineHeight, textWrapStyle } = window.getComputedStyle(part), parent = /** @type {Element} */ (part.parentElement);
-  const speaks = [...part.childNodes].some(node => node.nodeType === 3 && node.nodeValue?.trim());
-  if (parseFloat(lineHeight) && speaks) copy.style.lineHeight = Math.floor(parseFloat(lineHeight) * 64) / 64 + "px";
-  if (/pretty|balance/.test(textWrapStyle) && !/pretty|balance/.test(window.getComputedStyle(parent).textWrapStyle)) keepLines(part, copy);
+/** @param {Element} part @param {HTMLElement} copy @param {CSSStyleDeclaration} style */
+function keepSize(part, copy, style) {
+  if (style.display === "inline" && !(part instanceof window.HTMLImageElement)) return;
+  for (const side of ["width", "height", "margin", "padding"]) copy.style.setProperty(side, style.getPropertyValue(side));
+}
+
+/** @type {CanvasRenderingContext2D | null | undefined} */
+let ruler;
+/**
+ * From the baseline to the top of the line, in ems. A canvas rounds it to whole pixels, so it comes off a huge letter.
+ * @param {CSSStyleDeclaration} style
+ */
+function ascent({ fontStyle, fontWeight, fontFamily }) {
+  ruler ??= document.createElement("canvas").getContext("2d");
+  if (!ruler) return 0;
+  ruler.font = `${fontStyle} ${fontWeight} 100000px ${fontFamily}`;
+  return ruler.measureText("x").fontBoundingBoxAscent / 100000;
+}
+
+/**
+ * Keeps the lines of a text and the screen pixels they stand on.
+ * @param {Element} part @param {HTMLElement} copy @param {CSSStyleDeclaration} style @param {number} scale
+ * @param {number} moved How far the parent has moved, in screen pixels.
+ * @returns {number} The same for this part.
+ */
+function keepText(part, copy, style, scale, moved) {
+  const { display, position, lineHeight, textWrapStyle } = style, parent = window.getComputedStyle(/** @type {Element} */ (part.parentElement));
+  if (/pretty|balance/.test(textWrapStyle) && !/pretty|balance/.test(parent.textWrapStyle)) keepLines(part, copy);
+  const letters = document.createRange(), lines = [...part.childNodes].flatMap(node => {
+    if (node.nodeType !== 3 || !node.nodeValue?.trim()) return [];
+    letters.selectNodeContents(node);
+    return [...letters.getClientRects()];
+  });
+  let pitch = Math.floor(parseFloat(lineHeight) * 64) / 64;
+  if (!pitch || !lines.length) return moved;
+  if (display === "inline") {
+    if (lineHeight !== parent.lineHeight) copy.style.lineHeight = pitch + "px";
+    return moved;
+  }
+  const tops = lines.map(line => line.top), first = Math.min(...tops), deep = Math.max(...tops) - first, more = Math.round(deep / pitch);
+  if (more) pitch = deep / more;
+  copy.style.lineHeight = pitch + "px";
+  if (!/static|relative/.test(position)) return moved;
+  const sway = new window.DOMMatrix(style.transform).m42;
+  const above = parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth) + (pitch - lines[0].height) / 2;
+  const lost = (part.getBoundingClientRect().top + above - first) * scale, slip = lost > 0 && lost < 1 / 16 ? lost : 0;
+  const rests = tops.map(top => {
+    const base = top - sway + ascent(style) * parseFloat(style.fontSize);
+    return base * scale + slip - Math.round(Math.floor(base * 64) / 64 * scale);
+  });
+  const up = Math.min(0, Math.floor((.46 - Math.max(...rests)) * 64)), least = Math.ceil((-.5 - Math.min(...rests)) * 64);
+  const move = Math.max(up, least) / 64;
+  if (move !== moved) copy.style.cssText += `position:relative;top:${(parseFloat(style.top) || 0) + (move - moved) / scale}px`;
+  return move;
 }
 
 /** @param {HTMLCanvasElement} scene */
@@ -131,11 +184,17 @@ function makeCamera(scene) {
     const { size, styles, back } = load(height), from = window.scrollY;
     const page = /** @type {HTMLElement} */ (document.body.cloneNode(true));
     const live = [...document.body.querySelectorAll("*")], copies = page.querySelectorAll("*");
+    /** @type {Map<Element | null, number>} */
+    const moves = new Map([[document.body, 0]]);
     live.forEach((part, i) => {
       const image = part instanceof window.HTMLImageElement;
       if (!image && !zoomed) return;
-      const box = part.getBoundingClientRect();
-      if (zoomed && box.width && box.bottom > 0 && box.top < height) keepText(part, /** @type {HTMLElement} */ (copies[i]));
+      const box = part.getBoundingClientRect(), moved = moves.get(part.parentElement);
+      if (zoomed && moved !== undefined && part instanceof window.HTMLElement) {
+        const style = window.getComputedStyle(part), twin = /** @type {HTMLElement} */ (copies[i]);
+        keepSize(part, twin, style);
+        if (box.width && box.bottom > 0 && box.top < height) moves.set(part, keepText(part, twin, style, size.scale, moved));
+      }
       if (!image) return;
       const copy = /** @type {HTMLImageElement} */ (copies[i]);
       copy.decoding = "sync";
@@ -150,7 +209,7 @@ function makeCamera(scene) {
     page.classList.remove("broken");
     page.classList.add("held");
     page.style.cssText = `margin-top:${-from}px;position:relative;background:none`;
-    const front = print(size, styles + pack(still + "body::before{content:none}"), pack(new window.XMLSerializer().serializeToString(page)));
+    const front = print(size, pack("a{text-decoration:underline}") + styles + pack(still + "body::before{content:none}"), pack(new window.XMLSerializer().serializeToString(page)));
 
     const photo = document.createElement("canvas");
     photo.width = Math.round(size.width * size.scale);
