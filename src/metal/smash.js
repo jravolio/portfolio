@@ -1,4 +1,4 @@
-/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite, unravel, floors, plunge, landing, snap, ease */
+/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite, unravel, floors, plunge, landing, snap, joined, ease, lerp */
 const chapters = [
   "The teeth sit in the mouth.",
   "The teeth come loose.",
@@ -43,7 +43,7 @@ function setupMetal(sound, track) {
   let shards = [];
   let mode = "whole", hits = 0, scroll = 0, blast = 0, busy = false;
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
-  let landed = false, chapter = 0, goal = 0, length = 0;
+  let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0;
 
   function prepare() {
     if (world) return true;
@@ -74,19 +74,22 @@ function setupMetal(sound, track) {
 
   /** @param {number} dt */
   function descend(dt) {
-    if (!world) return;
+    if (!world || leaving) return;
     const { state } = world;
     const long = document.documentElement.scrollHeight, way = long - window.innerHeight;
     if (long !== length) window.scrollTo(0, way * goal / floors);
     length = long;
     goal = way - window.scrollY < 2 ? floors : floors * Math.max(0, window.scrollY / way);
     const gap = goal - state.depth, was = state.depth;
-    if (reduced.matches) state.depth = Math.round(goal);
+    if (reduced.matches) state.depth = goal === floors ? floors : Math.min(joined, Math.round(goal));
     else state.depth = Math.abs(gap) < 4e-4 ? goal : state.depth + gap * (1 - Math.exp(-dt * 11));
-    landed = state.depth === floors;
+    landed = state.depth >= joined;
+    state.focus = unravel(state.depth).home;
+    document.body.style.setProperty("--home", String(state.focus));
     if (gap) booth?.follow(unravel(state.depth));
-    const here = Math.round(state.depth);
-    if (here !== chapter && (landed || here < floors)) status.value = chapters[chapter = here];
+    const here = Math.min(joined, Math.round(state.depth));
+    if (here !== chapter && (landed || here < joined)) status.value = chapters[chapter = here];
+    if (state.depth === floors) return leave();
     if (reduced.matches) return;
 
     const { pose } = world, turn = (state.depth - was) * -5.5, back = pose.scratch * (1 - Math.exp(-dt * 5));
@@ -97,7 +100,7 @@ function setupMetal(sound, track) {
     if (met(plunge)) loud?.splash();
     if (met(landing)) { state.jolt = .7; loud?.land(); }
     if (met(snap)) { state.jolt = 1; state.pulse = 1; loud?.smash(2.2); }
-    if (!met(floors)) return;
+    if (!met(joined)) return;
     state.jolt = 1;
     for (const tooth of world.teeth) tooth.light = 1;
     loud?.clank(24, 3);
@@ -122,7 +125,7 @@ function setupMetal(sound, track) {
     if (mode === "mending") {
       rewind = Math.min(1, rewind + dt / 1.05);
       if (landed) {
-        state.focus = ease(0, .9, rewind);
+        state.focus = lerp(grown, 1, ease(0, .9, rewind));
         world.sink();
         if (rewind === 1) fade();
       } else {
@@ -148,24 +151,27 @@ function setupMetal(sound, track) {
   }
 
   function shoot() {
-    photo = photographPage(scene);
+    photo = photographPage(scene, Math.max(tall, window.innerHeight));
     photo.catch(() => { /* The first hit reports a missing picture. */ });
   }
 
-  function develop() {
-    if (mode !== "broken" || !document.body.classList.contains("ready")) return;
-    const at = window.scrollY;
-    for (const part of page) part.hidden = false;
-    window.scrollTo(0, scroll);
+  function expose() {
     scene.dispatchEvent(new window.Event("redraw"));
     shoot();
-    for (const part of page) part.hidden = true;
-    window.scrollTo(0, at);
     photo?.then(picture => {
       if (mode !== "broken") return;
       world?.glaze(picture);
       if (reduced.matches) tick(0);
     }, () => {});
+  }
+  function develop() {
+    if (mode !== "broken" || !document.body.classList.contains("ready")) return;
+    const at = window.scrollY;
+    for (const part of page) part.hidden = false;
+    window.scrollTo(0, scroll);
+    expose();
+    for (const part of page) part.hidden = true;
+    window.scrollTo(0, at);
   }
   scene.addEventListener("ready", develop);
 
@@ -202,8 +208,9 @@ function setupMetal(sound, track) {
     shield.remove();
     cancelAnimationFrame(request);
     photo = undefined;
-    landed = false;
+    landed = leaving = false;
     chapter = 0;
+    document.body.style.removeProperty("--home");
     if (world) {
       world.fit([], [0, 0]);
       Object.assign(world.state, { full: false, depth: 0, focus: 0 });
@@ -234,7 +241,7 @@ function setupMetal(sound, track) {
       const left = force * (1 - i / 6) ** 1.5;
       return { transform: `translate(${(Math.random() - .5) * left}px, ${(Math.random() - .5) * left}px)` };
     });
-    for (const part of mode === "broken" ? [canvas] : [...page, canvas]) part.animate(frames, { duration: 190 + force * 6 });
+    canvas.animate(frames, { duration: 190 + force * 6 });
   }
 
   async function strike(x, y, mouse) {
@@ -296,10 +303,11 @@ function setupMetal(sound, track) {
     shield.remove();
     hammer.setAttribute("aria-pressed", "false");
     hammer.setAttribute("aria-label", "Put the site back together");
+    document.documentElement.classList.remove("cracked");
+    if (!still) expose();
     for (const part of page) part.hidden = true;
     side.hidden = false;
     document.body.classList.add("broken");
-    document.documentElement.classList.remove("cracked");
     window.scrollTo(0, 0);
     goal = 0;
     length = document.documentElement.scrollHeight;
@@ -328,7 +336,8 @@ function setupMetal(sound, track) {
     window.scrollTo(0, scroll);
     measure();
     hammer.setAttribute("aria-label", "Hammer");
-    if (reduced.matches || !landed && !shards.length) return fade();
+    grown = world.state.focus;
+    if (reduced.matches || grown === 1 || !landed && !shards.length) return fade();
     mode = "mending";
     rewind = 0;
     if (landed) return run();
@@ -342,12 +351,24 @@ function setupMetal(sound, track) {
   }
   function settle() {
     if (!world) return;
+    const strolled = leaving;
     disarm();
     status.value = "The site is back together.";
-    hammer.focus({ preventScroll: true });
+    if (!strolled) hammer.focus({ preventScroll: true });
     if (window.location.hash !== "#chrome") return;
     window.scrollTo(0, scroll);
     visit();
+  }
+
+  function goBack() {
+    if (window.history.state?.metal) return window.history.back();
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    mend();
+  }
+  function leave() {
+    leaving = true;
+    window.scrollTo(0, 0);
+    goBack();
   }
 
   hammer.onclick = () => {
@@ -355,13 +376,7 @@ function setupMetal(sound, track) {
       arm();
       shield.focus({ preventScroll: true });
     } else if (mode === "armed") disarm();
-    else if (mode === "broken") {
-      if (window.history.state?.metal) window.history.back();
-      else {
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
-        mend();
-      }
-    }
+    else if (mode === "broken") goBack();
   };
   side.querySelector(".repair")?.addEventListener("click", () => hammer.click());
   /** A mouse hits on the way down and a finger on a tap. Keyboards land around the middle. @param {HTMLElement} target @param {(x: number, y: number, mouse: boolean) => void} blow */

@@ -51,8 +51,10 @@ record, glass, page. Each thing has to cause the next, so never cut or fade to s
 Everything sits on black. The liquid glows while it is hot and cools to black and chrome.
 The pool stays black and is drawn by its waves. Keep the needle gold only because that tooth
 is the clap. On the glass just the edge of each piece keeps the colour of its metal, so the
-beat can still be read. The broken page is legible at the very bottom and scrambled everywhere
-above it. The words leave as soon as the scroll starts, and only the repair button comes along.
+beat can still be read. The broken page stays scrambled until the pieces line up. The last
+screen gives it back: the page grows to its own size and the real one takes over, and nothing
+may move, blur or change colour when it does. The words leave as soon as the scroll starts, and
+only the repair button comes along.
 
 <details>
 <summary>Archived Nocturne design for the retired valley</summary>

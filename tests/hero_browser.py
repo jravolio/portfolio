@@ -1,4 +1,5 @@
 """Run with Playwright for Python and Chrome after pnpm build."""
+import base64
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -693,6 +694,19 @@ def resting(tooth):
     raise AssertionError("the tooth never came to rest")
 
 
+def difference(page, before, after):
+    # The mean distance between two screenshots, from 0 to 255.
+    return page.evaluate("""async shots => {
+      const [a, b] = await Promise.all(shots.map(async shot => {
+        const image = await createImageBitmap(await (await fetch("data:image/png;base64," + shot)).blob());
+        const ink = new OffscreenCanvas(image.width, image.height).getContext("2d");
+        ink.drawImage(image, 0, 0);
+        return ink.getImageData(0, 0, image.width, image.height).data;
+      }));
+      return a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
+    }""", [base64.b64encode(shot).decode() for shot in (before, after)])
+
+
 def check_metal(browser):
     # A small window keeps the shaders quick without a graphics card.
     page = browser.new_page(viewport={"width": 600, "height": 400})
@@ -734,6 +748,7 @@ def check_metal(browser):
     page.mouse.click(290, 200)
     page.wait_for_selector("body.broken", state="attached")
     assert page.url.endswith("#chrome") and not page.locator("main").is_visible()
+    said = page.locator("#chat-message").text_content()
     assert page.get_by_role("heading", name="Run your mouth").evaluate("h => document.activeElement === h")
     # The beat goes on by itself, rests while the tab is hidden and returns with it.
     beating = "count => played > count + 12"
@@ -773,7 +788,7 @@ def check_metal(browser):
     page.wait_for_timeout(500)
     assert teeth.evaluate_all("all => all.filter(b => b.getAttribute('aria-label').endsWith('bare')).length") == 17
     jaw.evaluate("el => el.blur()")
-    drop = "depth => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * depth / 7)"
+    drop = "depth => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * depth / 8)"
     page.evaluate(drop, 1)
     page.wait_for_function("document.querySelector('.jaw').hidden")
     side.locator(".tools").wait_for(state="hidden")
@@ -785,7 +800,7 @@ def check_metal(browser):
     page.evaluate("""() => {
       const now = performance.now.bind(performance);
       performance.now = () => now() + 5000;
-      scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 5 / 7);
+      scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 5 / 8);
       document.dispatchEvent(new Event("visibilitychange"));
       delete performance.now;
     }""")
@@ -803,6 +818,8 @@ def check_metal(browser):
       const boxes = [...document.querySelectorAll('.grill button')].map(el => el.getBoundingClientRect());
       return new Set(boxes.map(box => Math.round(box.x))).size === 8 && new Set(boxes.map(box => Math.round(box.y))).size === 4;
     }""")
+    # The page behind the glass holds still for its picture.
+    assert page.locator("#chat-message").text_content() == said
     side.locator(".repair").click()
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     assert page.locator("main").is_visible() and side.is_hidden() and "#" not in page.url
@@ -823,6 +840,25 @@ def check_metal(browser):
     page.go_back()
     page.wait_for_selector("body:not(.broken)", state="attached")
     assert page.evaluate("scrollY") == 260
+    # At the end of the scroll the page grows to its own size, and the real one takes over without a jump.
+    page.go_forward()
+    page.wait_for_selector("body.broken", state="attached")
+    page.evaluate(drop, 7.95)
+    page.wait_for_function("document.body.style.getPropertyValue('--home') === '1'")
+    page.wait_for_timeout(500)
+    bio = {"x": 60, "y": 0, "width": 480, "height": 120}
+    glass = page.screenshot(clip=bio)
+    page.evaluate(drop, 8)
+    page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
+    assert "#" not in page.url and page.evaluate("scrollY") == 260
+    assert difference(page, glass, page.screenshot(clip=bio)) < 1
+    # Coming back starts at the mouth, not at the end that would leave again.
+    page.go_forward()
+    page.wait_for_selector("body.broken", state="attached")
+    page.wait_for_timeout(1500)
+    assert page.locator("body.broken").count() and page.evaluate("scrollY") == 0
+    page.go_back()
+    page.wait_for_selector("body:not(.broken)", state="attached")
 
     # Without motion one hit opens it, and a direct visit works too.
     page.emulate_media(reduced_motion="reduce")
@@ -859,7 +895,7 @@ def check_metal(browser):
     # Turning the phone keeps the place in the story, and nothing covers the lower teeth.
     page.set_viewport_size({"width": 640, "height": 360})
     page.wait_for_function("document.querySelector('#metal').width === 640")
-    depth = "scrollY / (document.documentElement.scrollHeight - innerHeight) * 7"
+    depth = "scrollY / (document.documentElement.scrollHeight - innerHeight) * 8"
     page.wait_for_function(f"Math.abs({depth} - 6.9) < .02")
     page.evaluate(drop, 0)
     page.wait_for_function("!document.querySelector('.jaw').hidden")
@@ -868,9 +904,9 @@ def check_metal(browser):
       const box = el.getBoundingClientRect();
       return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
     })""")
-    side.locator(".repair").click()
-    page.wait_for_function("document.activeElement?.id === 'hammer'")
-    assert page.locator("main").is_visible()
+    page.evaluate(drop, 8)
+    page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
+    assert page.locator("main").is_visible() and side.is_hidden()
     # Without a graphics context the way in is closed, not blank.
     hammer.click()
     page.mouse.click(290, 200)

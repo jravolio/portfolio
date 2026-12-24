@@ -41,6 +41,7 @@ function makeBooth({ context, out }, teeth, track) {
   /** @type {AudioBuffer | undefined} */
   let song;
   let lead = 0, mix = 0, way = unravel(0);
+  const volume = () => .4 * (1 - way.home);
   const strip = new window.GainNode(context, { gain: 0 });
   strip.connect(lips);
   const platter = new window.ConstantSourceNode(context, { offset: 0 });
@@ -219,11 +220,12 @@ function makeBooth({ context, out }, teeth, track) {
       way = place;
       mix = way.song;
       const now = context.currentTime, set = (param, to) => param.setTargetAtTime(to, now, .04);
+      if (origin !== Infinity) level(volume());
       set(strip.gain, mix);
       set(crackle.gain.gain, .55 * way.set * (1 - way.burst));
       set(whirl.gain.gain, .5 * way.wring * (1 - way.pool));
       set(whirl.filter.frequency, 260 * 9 ** way.wring);
-      muffle(Math.min(1 - .62 * way.melt * (1 - way.song), 1 - .45 * way.scramble));
+      muffle(Math.min(1 - .62 * way.melt * (1 - way.song), 1 - .45 * way.scramble, 1 - .7 * way.home));
     },
     /** @param {number} speed */
     drag(speed) {
@@ -234,7 +236,7 @@ function makeBooth({ context, out }, teeth, track) {
     },
     start(delay = 0) {
       window.clearInterval(timer);
-      level(.4);
+      level(volume());
       step = 0;
       next = origin = context.currentTime + delay;
       timer = window.setInterval(schedule, 40);

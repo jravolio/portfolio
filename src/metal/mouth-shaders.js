@@ -489,17 +489,19 @@ void main() {
 
   // Last pass: tone, lens and grain.
   print: noiseGlsl + `
-in vec2 uv; out vec4 color; uniform sampler2D scene, haze; uniform float time, jolt, whole;
+in vec2 uv; out vec4 color; uniform sampler2D scene, haze, page; uniform vec4 sheet; uniform float time, jolt, whole;
 void main() {
   float worn = 1. - whole;
   vec2 d = uv - .5;
-  vec2 off = d * (dot(d, d) * .008 * worn + jolt * .012);
+  vec2 off = d * (dot(d, d) * .008 + jolt * .012) * worn;
   vec3 c = vec3(texture(scene, uv + off).r, texture(scene, uv).g, texture(scene, uv - off).b);
   c += texture(haze, uv).rgb * .55 * worn;
   c = c / (1. + max(c.r, max(c.g, c.b)) * .28) * 1.16;
   c = pow(max(c, 0.), vec3(.88));
   c *= 1. - dot(d, d) * .62 * worn;
   c += (hash(gl_FragCoord.xy + fract(time) * 61.) - .5) * (.018 + .045 * dot(c, vec3(.33))) * worn;
+  vec2 at = (uv * 2. - 1. - sheet.xy) / sheet.zw * vec2(.5, -.5) + .5;
+  c = mix(c, texture(page, at).rgb, smoothstep(.55, 1., whole) * step(max(abs(at.x - .5), abs(at.y - .5)), .5));
   color = vec4(c, 1);
 }`,
   lift: `

@@ -15,7 +15,7 @@ function makeWorld(canvas) {
   const { pose, teeth } = mouth;
 
   const photo = texture(true, true);
-  let paper = [1, 1];
+  let paper = [1, 1], sheet = [0, 0, 1, 1];
   const pane = gl.createVertexArray();
   const corners = gl.createBuffer();
   gl.bindVertexArray(pane);
@@ -63,7 +63,8 @@ function makeWorld(canvas) {
   function sink() {
     const [w, h] = paper, { depth, focus } = state;
     const scale = lerp(Math.min(width * .92 / w, (height - 132) / h), Math.max(width / w, height / h), focus);
-    mouth.sink(depth, { x: 0, y: lerp(20 / height, 0, focus), w: w * scale / width, h: h * scale / height, across: w > h ? 8 : 4 });
+    sheet = [0, lerp(20 / height, 0, focus), w * scale / width, h * scale / height];
+    mouth.sink(depth, { x: sheet[0], y: sheet[1], w: sheet[2], h: sheet[3], across: w > h ? 8 : 4 });
   }
 
   /** @param {number} dt */
@@ -130,7 +131,7 @@ function makeWorld(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const world = scene.flat.texture;
     if (state.full) {
-      print({ scene: world, haze: pools.haze.texture, time, jolt: state.jolt, whole: state.focus });
+      print({ scene: world, haze: pools.haze.texture, page: photo, sheet, time, jolt: state.jolt, whole: state.focus });
       draw();
     }
     if (!vertices) return;

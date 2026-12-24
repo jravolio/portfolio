@@ -1,5 +1,5 @@
-const floors = 7;
-const plunge = 3.66, landing = 4.84, lock = 5.16, snap = 5.54;
+const floors = 8;
+const plunge = 3.66, landing = 4.84, lock = 5.16, snap = 5.54, joined = 7;
 
 const lerp = (from, to, t) => from + (to - from) * t;
 const ease = (from, to, x) => {
@@ -10,7 +10,7 @@ const ease = (from, to, x) => {
 /** @param {number} depth */
 function unravel(depth) {
   const at = (from, to) => ease(from, to, depth);
-  const off = Math.abs(floors - depth), wrong = depth < snap ? 0 : Math.min(1, (off * 1.58) ** .57);
+  const off = Math.max(0, joined - depth), wrong = depth < snap ? 0 : Math.min(1, (off * 1.58) ** .57);
   return {
     depth, wrong,
     veil: 1 - at(.01, .87),
@@ -29,6 +29,7 @@ function unravel(depth) {
     square: at(5.7, 6.5),
     scramble: at(5.52, 6) * wrong,
     latch: 1 - Math.min(1, (off * 1.65) ** .55),
+    home: at(joined + .12, floors - .08),
   };
 }
 

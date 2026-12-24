@@ -50,16 +50,22 @@ test("every pattern and engraving fills one mouth", () => {
 });
 
 const story = runInNewContext(source("drift") + source("vinyl") + `
-({floors, plunge, landing, lock, snap, unravel, adrift, pieceAt, cueAt, deck, keeperAt, pourOut, shardSeeds, shardAt, spinAt})`);
-const { floors, plunge, landing, lock, snap, unravel, adrift, pieceAt, cueAt, deck, keeperAt, pourOut, shardSeeds, shardAt, spinAt } = story;
+({floors, joined, plunge, landing, lock, snap, unravel, adrift, pieceAt, cueAt, deck, keeperAt, pourOut, shardSeeds, shardAt, spinAt})`);
+const { floors, joined, plunge, landing, lock, snap, unravel, adrift, pieceAt, cueAt, deck, keeperAt, pourOut, shardSeeds, shardAt, spinAt } = story;
 const sizes = [[1.307, .817, 8], [.668, 1.446, 4]];
 const steps = (from, to) => Array.from({ length: Math.round((to - from) / .004) + 1 }, (_, i) => from + i * .004);
 
-test("the pieces only make a whole page at the very bottom", () => {
-  const top = unravel(0), bottom = unravel(floors);
+test("the pieces only make a whole page where they line up, and then it only grows", () => {
+  const top = unravel(0), bottom = unravel(joined);
   assert.deepEqual([top.loose, top.veil, top.scramble], [0, 1, 0]);
-  assert.deepEqual([bottom.glass, bottom.square, bottom.scramble, bottom.latch], [1, 1, 0, 1]);
-  assert.ok(unravel(floors - .02).scramble > .1, "the page is readable before the bottom");
+  assert.deepEqual([bottom.glass, bottom.square, bottom.scramble, bottom.latch, bottom.home], [1, 1, 0, 1, 0]);
+  assert.ok(unravel(joined - .02).scramble > .1, "the page is readable too early");
+  for (const depth of steps(joined, floors)) {
+    const { home, ...way } = unravel(depth);
+    assert.deepEqual({ ...way, depth: joined, home: 0 }, { ...bottom });
+    assert.ok(home >= unravel(depth - .004).home);
+  }
+  assert.equal(unravel(floors - .05).home, 1);
   for (const across of [8, 4]) {
     const sheet = { x: .1, y: -.05, w: .8, h: .6, across };
     const room = { frame: [.9, 1.4], plate: deck(bottom, 1.1, .7), spin: 2, kick: 0, light: 1, sheet };
@@ -138,18 +144,18 @@ test("the gold tooth falls in, comes back and lands on the record", () => {
   }
 });
 
-test("the song plays in order on the record, sticks in the crack and only comes back at the bottom", () => {
+test("the song plays in order on the record, sticks in the crack and only comes back with the page", () => {
   const beats = [...Array(32).keys()];
   const heard = depth => beats.map(beat => pieceAt(beat, unravel(depth).wrong));
   assert.equal(unravel(landing - .1).song, 0);
   assert.equal(unravel(landing + .02).song, 1);
-  for (const depth of [5, floors]) assert.deepEqual(heard(depth), beats);
+  for (const depth of [5, joined, floors]) assert.deepEqual(heard(depth), beats);
   for (const depth of [snap, 6, 6.3]) {
     const pieces = heard(depth);
     assert.deepEqual([...pieces].sort((a, b) => a - b), beats);
     assert.ok(pieces.every((piece, beat) => piece !== beat && piece % 4 === beat % 4), "a chopped beat keeps its place in the bar");
   }
-  const right = heard(floors - .1).filter((piece, beat) => piece === beat).length;
+  const right = heard(joined - .1).filter((piece, beat) => piece === beat).length;
   assert.ok(right > 4 && right < 28, `${right} beats are back in place`);
 
   const stuck = depth => [...Array(64).keys()].map(index => cueAt(index, unravel(depth)));

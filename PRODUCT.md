@@ -27,7 +27,7 @@ to the jobs behind the stories. Visitors can read every role without playing wit
 
 A hammer in the corner breaks the page and lets out a second one, a trap beat played on a
 metal mouth. Scrolling melts the teeth into a record, breaks it and lines the pieces up into
-the page that broke. It exists to show off and to be shared. Everything a hiring manager
+the page that broke, which then comes back for real. It exists to show off and to be shared. Everything a hiring manager
 needs stays on the first page.
 
 There is no CMS, contact form, tracking script or separate CV page. The visitor counter

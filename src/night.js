@@ -135,7 +135,7 @@ function run(view, heading, studio, parade, wordmark, skull) {
     request = requestAnimationFrame(step);
     if (now - last < 1000 / 30 - 1 && window.scrollY === paintedScroll) return;
     const dt = Math.min((now - last) / 1000, .08);
-    time += dt;
+    if (!away()) time += dt;
     last = now;
     paint(dt);
   }

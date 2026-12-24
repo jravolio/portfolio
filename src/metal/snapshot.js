@@ -18,11 +18,10 @@ function measureUnit(unit) {
 /**
  * Picture the visible page, including its canvas, through an SVG foreignObject.
  * Every stylesheet, font and image in the page is already a data URI.
- * @param {HTMLCanvasElement} scene @returns {Promise<HTMLCanvasElement>}
+ * @param {HTMLCanvasElement} scene @param {number} height @returns {Promise<HTMLCanvasElement>}
  */
-async function photographPage(scene) {
+async function photographPage(scene, height) {
   const width = document.documentElement.clientWidth;
-  const height = window.innerHeight;
   const scale = Math.min(2, window.devicePixelRatio);
   const page = /** @type {HTMLElement} */ (document.body.cloneNode(true));
   const live = document.body.querySelectorAll("img");
