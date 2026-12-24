@@ -1,5 +1,6 @@
 /* global metalShaders */
-const pause = () => new Promise(resolve => window.setTimeout(resolve, 12));
+const pause = () => new Promise(resolve => window.setTimeout(resolve, 4));
+const enough = new Error("One new program at a time");
 
 /** @typedef {{texture: WebGLTexture, frame: WebGLFramebuffer, width: number, height: number}} Target */
 
@@ -12,6 +13,9 @@ function openMetal(canvas) {
   /** @typedef {(values: Record<string, any>) => void} Program */
   /** @type {{id: WebGLProgram, use: Program, finish: () => void}[]} */
   let programs = [];
+  /** @type {Set<Program>} */
+  const drawn = new Set();
+  let fresh = Infinity;
 
   function program(fragment, vertex = metalShaders.screen) {
     const id = /** @type {WebGLProgram} */ (gl.createProgram());
@@ -36,6 +40,11 @@ function openMetal(canvas) {
     };
     /** Bind the program and its values. Textures take units in the order given. @type {Program} */
     const use = values => {
+      if (!drawn.has(use)) {
+        if (!fresh) throw enough;
+        fresh--;
+        drawn.add(use);
+      }
       gl.useProgram(id);
       let unit = 0;
       for (const [name, value] of Object.entries(values)) {
@@ -129,6 +138,19 @@ function openMetal(canvas) {
       gl.deleteFramebuffer(old.frame);
     }
   }
+  /** Draw something with one program that never drew before, and stop at the next. @param {() => void} work @returns {boolean} Whether it got to the end. */
+  function taste(work) {
+    fresh = 1;
+    try {
+      work();
+      return true;
+    } catch (error) {
+      if (error !== enough) throw error;
+      return false;
+    } finally {
+      fresh = Infinity;
+    }
+  }
   async function idle() {
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
@@ -142,5 +164,5 @@ function openMetal(canvas) {
     for (const { finish } of batch) finish();
     programs = programs.filter(one => !batch.includes(one));
   }
-  return { gl, link, idle, program, texture, target, stage, into, draw, drop };
+  return { gl, link, taste, idle, program, texture, target, stage, into, draw, drop };
 }

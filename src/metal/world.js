@@ -6,7 +6,7 @@
 function makeWorld(canvas) {
   const metal = openMetal(canvas);
   if (!metal) return null;
-  const { gl, link, idle, program, texture, target, stage, into, draw, drop } = metal;
+  const { gl, link, taste, idle, program, texture, target, stage, into, draw, drop } = metal;
   const glass = program(metalShaders.glass, metalShaders.shard);
   const gap = program(metalShaders.gap, metalShaders.shard);
   const ripple = program(metalShaders.ripple), blur = program(metalShaders.blur);
@@ -154,37 +154,40 @@ function makeWorld(canvas) {
   }
   const inside = () => pointer.x > -1e3;
 
-  /** One pixel of what is set, which is enough to have its shaders built. */
+  /** One pixel of a scene, which is enough to have its shaders built. @returns {boolean} Whether it was drawn to the end. */
   function dab() {
     gl.scissor(0, 0, 1, 1);
     gl.enable(gl.SCISSOR_TEST);
     owed = 1;
-    advance(0);
-    paint();
+    const done = taste(() => {
+      advance(0);
+      paint();
+    });
     gl.disable(gl.SCISSOR_TEST);
+    return done;
   }
   async function sharpen() {
     await link(glass, gap);
     mesh([{ points: [[0, 0], [1, 0], [1, 1], [0, 1]], loose: true, start: 1 }], [0, 0]);
-    dab();
+    while (!dab()) await idle();
     mesh([], [0, 0]);
     await idle();
   }
   async function rehearse() {
     await link();
-    for (const [i, depth] of [0, 0, 1.6, 2.7, 3.5, 4.6, 5.4, 6, 6.8].entries()) {
-      await pause();
-      const { depth: was, full } = state, shown = vertices;
-      Object.assign(state, { depth, full: i > 0 });
+    const scenes = [0, 0, 1.6, 2.7, 3.5, 4.6, 5.4, 6, 6.8];
+    for (let i = 0; i < scenes.length;) {
+      const { depth, full } = state, shown = vertices;
+      Object.assign(state, { depth: scenes[i], full: i > 0 });
       blows = [{ x: 0, y: 0, seed: 0, age: 0 }];
       vertices = 0;
       lit = true;
       sink();
-      dab();
+      if (dab()) i++;
       lit = false;
       vertices = shown;
       blows = [];
-      Object.assign(state, { depth: was, full });
+      Object.assign(state, { depth, full });
       sink();
       await idle();
     }
