@@ -25,7 +25,7 @@ Read [Design](DESIGN.md) and [Product](PRODUCT.md) before editing the interface.
 Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. All four must pass.
 Run `python3 tests/hero_browser.py` against the build with Playwright and Chrome.
 Check the introduction, contact links, Experience, Lately and footer at 1440px and
-390px. Break the page with the hammer, hit a few teeth, scroll to the bottom, then put it
-back together.
+390px. Break the page with the hammer, hit a few teeth, scroll slowly to the bottom and
+back up, then put it back together.
 Check with reduced motion on. Use the local HTTP server to test real provider
 responses. Opening the HTML directly exercises the offline page.

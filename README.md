@@ -6,7 +6,7 @@ The illustrations loop automatically and follow your device’s reduced motion s
 
 The pointer turns into a wand over links and buttons. A mouse press and release play the two halves of a recorded click. Tapping or using the keyboard plays the whole click. The speaker in the top right remembers your mute setting in this browser.
 
-The hammer beside the speaker breaks the page. Hit it three times to find the metal side: a mouth full of teeth that plays trap. Hit a tooth to change its metal and its sound, drag across a row to paint it, or pull the jaw shut to muffle the beat. Scroll down and the teeth come loose, turn to glass and line up into the page you broke. The song under the beat is chopped the same way and plays whole at the bottom. Go back or press “Put the site back together” to repair the page.
+The hammer beside the speaker breaks the page. Hit it three times to find the metal side: a mouth full of teeth that plays trap. Hit a tooth to change its metal and its sound, drag across a row to paint it, or pull the jaw shut to muffle the beat. Scroll down and the teeth come loose, melt, and pour into a pool that sets into a record. The gold tooth is its needle, and the song starts when it lands. Then the record cracks into 32 pieces that line up into the page you broke. Scrolling scratches the record, and everything on the way down can be hit. Go back or press “Put the site back together” to repair the page.
 
 ## Development
 

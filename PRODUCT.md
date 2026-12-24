@@ -26,9 +26,9 @@ with his work. The wizard frog types at a CRT, the die works, and the footer lin
 to the jobs behind the stories. Visitors can read every role without playing with the art.
 
 A hammer in the corner breaks the page and lets out a second one, a trap beat played on a
-metal mouth. Scrolling pulls the teeth out and lines them up into the page that broke. It
-exists to show off and to be shared. Everything a hiring manager needs stays on the first
-page.
+metal mouth. Scrolling melts the teeth into a record, breaks it and lines the pieces up into
+the page that broke. It exists to show off and to be shared. Everything a hiring manager
+needs stays on the first page.
 
 There is no CMS, contact form, tracking script or separate CV page. The visitor counter
 adds one per browser and stores nothing else about the reader. The saved page works
