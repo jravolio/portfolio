@@ -166,7 +166,7 @@ void main() {
 
   pool: vinylGlsl + `
 in vec2 uv; out vec4 color;
-uniform vec4 frame, disc, puddle, mirrored; uniform vec2 needle; uniform sampler2D field;
+uniform vec4 frame, disc, puddle, mirrored; uniform vec2 needle; uniform float ember; uniform sampler2D field;
 void main() {
   vec2 p = (uv * 2. - 1.) / frame.xy, q = p - disc.xy;
   float c = cos(disc.w), s = sin(disc.w), eye = 4.;
@@ -180,7 +180,7 @@ void main() {
   float fine = max(fwidth(r), 1e-4), cover = smoothstep(fine, -fine, r - edge);
   float halo = exp(-max(0., r - edge) * 5.5) * puddle.x;
   vec3 light = vec3(.16, .002, .006) * halo * (1. - cover) * (1. + pulse * .8);
-  if (cover <= 0.) { color = vec4(light, 0); return; }
+  if (cover <= 0.) { color = vec4(light * ember, 0); return; }
   mat3 axes = mat3(vec3(1, 0, 0), vec3(0, c, -s), vec3(0, s, c));
   vec3 v = normalize(vec3(q, -eye));
   vec3 body = vinyl(at, edge, v, axes);
@@ -195,7 +195,7 @@ void main() {
   }
   float from = length(at - needle), close = exp(-from * 1.9), split = smoothstep(from * .4, from * .4 + .1, puddle.z);
   body = mix(body, mix(vec3(1.1, .015, .02), vec3(4.2, 1.3, .35), close) * (.8 + .7 * pulse), split);
-  color = vec4(body * cover + light, cover);
+  color = vec4(body * cover + light, cover) * ember;
 }`,
 
   shard: noiseGlsl + `
@@ -250,7 +250,7 @@ void main() {
   float glassy = smoothstep(.12, .80, drift.x + .28 * stray2.y * (1. - drift.x));
   if (glassy < 1.) {
     c = vinyl(at, 1.02, v, axes);
-    vec3 wall = vec3(.010, .001, .002) + room(reflect(v, n), .03, .6) * (.35 + .25 * sin(face.z * 40.)) + vec3(1.5, .03, .03) * loss.z * (.12 + .9 * pow(abs(face.z), 6.) + .5 * rim);
+    vec3 wall = vec3(.010, .001, .002) + room(reflect(v, n), .03, .6) * (.35 + .25 * sin(face.z * 40.)) + vec3(1.5, .03, .03) * loss.z * (.12 + .9 * pow(min(1., abs(face.z)), 6.) + .5 * rim);
     c = mix(c, wall, max(side, back));
   }
   if (glassy > 0.) {

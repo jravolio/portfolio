@@ -272,15 +272,15 @@ function makeMouth(metal) {
     }
 
     const steps = teeth.flatMap(({ metal: cap, light, heat }) => [cap, light, heat, 0]);
-    const { set, crack } = way, blast = depth > snap + .02;
+    const { set, crack } = way, ember = 1 - ease(snap, snap + .16, depth);
     const heat = Math.max(ease(2.2, 2.6, depth) * (1 - .62 * ease(3.1, 3.6, depth)) - ease(3.7, 4.2, depth), 0);
     const pressed = {
       ...common, disc: [plate.x, plate.y, plate.size, plate.tilt], "steps[0]": steps, tap, lower: Math.max(0, Math.sin(2 * plate.tilt) - .27 - .09 * way.set),
       frozen: [set, spin, ease(3.0, 3.8, depth), heat],
       swell: [pose.tide, .55 * way.pool * (1 - ease(3.4, 3.7, depth)) + .10 + pulse * .22, Math.max(0, depth - plunge) * 2.1, .95 * ease(plunge, plunge + .03, depth) * (1 - ease(3.95, 4.5, depth))],
     };
-    if (depth > 2.72 && !blast) record.pool({
-      ...pressed, puddle: [way.pool, 1 - ease(3.3, 4.2, depth), crack, Math.sin(plate.tilt)], needle: contact, mirrored: [keeper.x, keeper.y, keeper.w + .001, keeper.h + .001],
+    if (depth > 2.72 && ember) record.pool({
+      ...pressed, ember, puddle: [way.pool, 1 - ease(3.3, 4.2, depth), crack, Math.sin(plate.tilt)], needle: contact, mirrored: [keeper.x, keeper.y, keeper.w + .001, keeper.h + .001],
     });
     if (crack > 0) record.shatter({
       ...pressed, frozen: [1, 0, 1, 0], drift: [way.glass, way.square, way.glass ** 1.5, way.latch], loss: [way.scramble, 1 - whole, ease(0, .4, crack)],
