@@ -8,17 +8,21 @@ const ease = (from, to, x) => {
 
 /** @param {number} depth */
 function unravel(depth) {
-  const off = Math.abs(floors - depth);
+  const off = Math.abs(floors - depth), wrong = Math.min(1, (off * 1.58) ** .57);
   return {
     depth,
     veil: 1 - ease(.01, .87, depth),
     loose: ease(.01, .9, depth),
     split: ease(.73, 1.92, depth),
     glass: ease(2.04, 3.71, depth),
-    scramble: ease(1.1, 2.3, depth) * Math.min(1, (off * 1.58) ** .57),
+    wrong,
+    scramble: ease(1.1, 2.3, depth) * wrong,
     latch: 1 - Math.min(1, (off * 1.65) ** .55),
   };
 }
+
+/** @param {number} beat From 0 to 31. @param {number} wrong */
+const pieceAt = (beat, wrong) => wrong > ((beat * 11 + 3) % 32 + .5) / 32 ? (beat * 9 + 4) % 32 : beat;
 
 /** @param {number} i */
 const stray = i => [Math.sin(i * 12.9898 + 4.1) * 43758.5453 % 1, Math.sin(i * 78.233 + 1.7) * 24634.6345 % 1];

@@ -58,6 +58,20 @@ test("the loose teeth only make a whole page at the very bottom", () => {
   }
 });
 
+test("the song plays in order only where the page is whole", () => {
+  const { floors, unravel, pieceAt } = runInNewContext(source("drift") + "\n({floors, unravel, pieceAt})");
+  const beats = [...Array(32).keys()];
+  const heard = depth => beats.map(beat => pieceAt(beat, unravel(depth).wrong));
+  assert.deepEqual(heard(floors), beats);
+  for (const depth of [0, 1, 2, 3]) {
+    const pieces = heard(depth);
+    assert.deepEqual([...pieces].sort((a, b) => a - b), beats);
+    assert.ok(pieces.every((piece, beat) => piece !== beat && piece % 4 === beat % 4), "a chopped beat keeps its place in the bar");
+  }
+  const right = heard(floors - .1).filter((piece, beat) => piece === beat).length;
+  assert.ok(right > 4 && right < 28, `${right} beats are back in place`);
+});
+
 test("the metal side waits hidden with a control for every tooth", () => {
   const side = render().split('<section id="chrome"')[1].split("</section>")[0];
   assert.match(side, /^[^>]* hidden>/);

@@ -1,6 +1,6 @@
 /* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite, unravel, floors, ease */
-/** @param {ReturnType<typeof setupSounds>} sound */
-function setupMetal(sound) {
+/** @param {ReturnType<typeof setupSounds>} sound @param {string} track */
+function setupMetal(sound, track) {
   const hammer = /** @type {HTMLButtonElement} */ (document.querySelector("#hammer"));
   const side = /** @type {HTMLElement} */ (document.querySelector("#chrome"));
   const status = /** @type {HTMLOutputElement} */ (document.querySelector("#damage"));
@@ -70,7 +70,7 @@ function setupMetal(sound) {
     const gap = goal - state.depth;
     if (reduced.matches) state.depth = Math.round(goal);
     else state.depth = Math.abs(gap) < 4e-4 ? goal : state.depth + gap * (1 - Math.exp(-dt * 11));
-    if (gap) booth?.muffle(1 - .6 * unravel(state.depth).scramble);
+    if (gap) booth?.follow(unravel(state.depth));
     if (landed === (state.depth === floors)) return;
     landed = !landed;
     if (!landed) return;
@@ -149,12 +149,14 @@ function setupMetal(sound) {
 
   async function listen() {
     const desk = await sound.open();
-    if (desk && world) booth ??= makeBooth(desk, world.teeth);
+    if (desk && world) booth ??= makeBooth(desk, world.teeth, track);
   }
   /** @param {number} delay */
   async function drop(delay) {
     await listen();
-    if (mode === "broken" && !sound.muted()) booth?.start(delay);
+    if (mode !== "broken" || sound.muted() || !world) return;
+    booth?.follow(unravel(world.state.depth));
+    booth?.start(delay);
   }
 
   function arm() {

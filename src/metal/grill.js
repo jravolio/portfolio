@@ -1,4 +1,4 @@
-/* global melody */
+/* global melody, pieceAt, unravel */
 /** @typedef {NonNullable<ReturnType<typeof makeWorld>>} World */
 
 const metals = ["bare", "chrome hat", "ice roll", "blood 808", "gold clap"];
@@ -71,6 +71,7 @@ function makeGrill(side, world, hands) {
     window.setTimeout(() => {
       cap(i, metal);
       hands.booth()?.clank(i, metal);
+      hands.booth()?.chop(i);
       hands.say(name(i));
       if (still) return hands.redraw();
       world.spark(x, y);
@@ -163,6 +164,7 @@ function makeGrill(side, world, hands) {
   function step(index) {
     const at = index % 16;
     let push = 0;
+    if (state.depth > .5) teeth[pieceAt((index >> 2) % 32, unravel(state.depth).wrong)].light = 1;
     for (const i of [at, at + 16]) {
       const tooth = teeth[i];
       tooth.light = 1;

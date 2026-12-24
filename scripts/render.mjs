@@ -295,7 +295,7 @@ export function render() {
   <script type="module">${scene}
 const sound = setupSounds("${data("mouse-click.wav", "audio/wav")}");
 setupChat(${JSON.stringify(SITE.messages)});
-setupMetal(sound);</script>
+setupMetal(sound, "${data("phonk-ish.mp3", "audio/mpeg")}");</script>
 </body>
 </html>`;
 }
