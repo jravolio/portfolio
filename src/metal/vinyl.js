@@ -79,11 +79,11 @@ function pourOut(way, plate, { wide, tall, time, lean, teeth, keeper, side }) {
     if (run < 1) balls.push([x + stray(i)[0] * w * .4, y - w - fall * fall * 1.5, w * .2 * (1 - fall * .5), w * (.24 + fall * .5), 0, 1]);
   });
 
-  const grown = ease(2.48, 2.92, depth);
+  const grown = ease(2.6, 2.92, depth);
   if (grown > 0) {
     const [reach, ay] = along([[3.4, 0, tall * 1.3], [4.5, wide * 1.02 + .1, tall * 1.12], [5.5, wide * 1.02 + .1, tall * 1.12], [6, wide * 1.5, tall * 1.7]], depth);
     const ax = reach + Math.tan(lean * (1 - way.wring)) * -ay;
-    const [size] = along([[2.48, .004], [2.95, .098], [3.3, .07], [3.6, .013], [4.2, .013], [4.7, .021]], depth);
+    const [size] = along([[2.6, .004], [2.92, .098], [3.3, .07], [3.6, .013], [4.2, .013], [4.7, .021]], depth);
     const neck = [keeper.x + side * Math.sin(keeper.roll) * keeper.h * .8, keeper.y + side * Math.cos(keeper.roll) * keeper.h * .8];
     const caught = ease(3.94, 4.1, depth), snapped = ease(3.42, 3.62, depth), end = Math.max(-tall * 1.3, plate.y);
     const tip = lerp(end, tall * .62, snapped), tilt = lean * (1 - way.wring);
@@ -103,11 +103,11 @@ function pourOut(way, plate, { wide, tall, time, lean, teeth, keeper, side }) {
     }
   }
 
-  const braid = ease(2.62, 2.88, depth) * (1 - ease(3.12, 3.4, depth));
-  if (braid > 0) for (let i = 0; i < 56; i++) {
+  const peel = ease(2.62, 2.86, depth) * (1 - ease(2.9, 3.36, depth)), fade = 1 - ease(3.12, 3.4, depth);
+  if (depth > 2.62 && fade) for (let i = 0; i < 56; i++) {
     const t = (i >> 1) / 27, side2 = i % 2 ? Math.PI : 0, y = lerp(tall * 1.12, Math.max(-tall * 1.12, plate.y), t);
-    const angle = y * 3.4 + depth * 8 + time * 1.5 + side2, far = .2 * (1 - ease(2.7, 3.34, depth)) + .05;
-    balls.push([Math.sin(angle) * far, y, .026 * braid * (1 + .3 * Math.sin(y * 13 + time * 4 + side2)), tall * .062, -Math.cos(angle) * far * 3.4, .5]);
+    const angle = y * 3.4 + depth * 8 + time * 1.5 + side2, far = .2 * peel + .04;
+    balls.push([Math.sin(angle) * far, y, lerp(.013, .026, peel) * fade * (1 + .3 * Math.sin(y * 13 + time * 4 + side2)), tall * .062, -Math.cos(angle) * far * 3.4, .5]);
   }
 
   const leap = (depth - plunge) / .5;
