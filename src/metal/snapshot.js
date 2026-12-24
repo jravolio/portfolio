@@ -15,6 +15,16 @@ function measureUnit(unit) {
   return width / 100;
 }
 
+async function drawsShadows() {
+  const image = new window.Image();
+  image.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="1" height="9"><foreignObject width="1" height="9">' +
+    '<div xmlns="http://www.w3.org/1999/xhtml" style="height:1px;box-shadow:0 5px red"></div></foreignObject></svg>';
+  await image.decode();
+  const ink = document.createElement("canvas").getContext("2d");
+  ink?.drawImage(image, 0, 0);
+  return Number(ink?.getImageData(0, 5, 1, 1).data[3]) > 99;
+}
+
 /**
  * Picture the visible page, including its canvas, through an SVG foreignObject.
  * Every stylesheet, font and image in the page is already a data URI.
@@ -54,11 +64,13 @@ async function photographPage(scene, height) {
   photo.height = Math.round(height * scale);
   const ink = photo.getContext("2d");
   if (!ink) throw new Error("No 2D canvas");
+  const direct = await drawsShadows(), size = { resizeWidth: photo.width, resizeHeight: photo.height };
   // Browsers finish loading the embedded fonts after the first draw.
   for (let i = 0; i < 2; i++) {
     ink.fillStyle = "#030310";
     ink.fillRect(0, 0, photo.width, photo.height);
-    ink.drawImage(image, 0, 0, photo.width, photo.height);
+    const print = direct ? image : await window.createImageBitmap(image, size).catch(() => image);
+    ink.drawImage(print, 0, 0, photo.width, photo.height);
     await new Promise(resolve => window.setTimeout(resolve, 30));
   }
   return photo;
