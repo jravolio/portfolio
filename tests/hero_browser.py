@@ -626,8 +626,11 @@ def check_sounds(browser):
     page.set_default_timeout(3500)
     page.add_init_script("""
       window.clicks = [];
+      window.Audio = class extends Audio {
+        constructor(...args) { super(...args); window.hush = this; }
+      };
       window.AudioContext = class extends AudioContext {
-        constructor() { super(); window.mixer = this; }
+        constructor() { super(); window.mixer = this; window.warm = hush.muted && hush.readyState === 4; }
         createBufferSource() {
           const node = super.createBufferSource();
           const start = node.start.bind(node);
@@ -653,6 +656,7 @@ def check_sounds(browser):
     chat.tap()
     page.wait_for_function("window.mixer?.state === 'running' && clicks.length")
     assert page.evaluate("clicks.length === 1 && clicks[0].peak > 0.02 && clicks[0].peak < 0.6")
+    assert page.evaluate("warm && hush.paused")
     sound.tap()
     assert sound.get_attribute("aria-pressed") == "false"
     chat.tap()
@@ -680,6 +684,11 @@ def check_sounds(browser):
     assert page.evaluate("clicks.length === 6 && clicks.at(-1).duration === .08")
     page.mouse.up()
     assert page.evaluate("clicks.length === 7 && clicks.at(-1).offset === .08")
+    # A silent player that never starts must not keep the sounds waiting.
+    page.reload()
+    page.evaluate("void (HTMLMediaElement.prototype.play = () => new Promise(() => {}))")
+    chat.tap()
+    page.wait_for_function("window.mixer?.state === 'running' && clicks.length === 1")
     page.close()
 
 

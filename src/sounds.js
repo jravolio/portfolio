@@ -25,7 +25,17 @@ function setupSounds(recording) {
   let pressedAt = 0;
   // The release starts 80 ms into the recording. A real mouse controls the gap.
   const release = .08;
+  /** @type {Promise<unknown> | undefined} */
+  let warmth;
+  /** Chrome stops the page while a context opens the speakers. A silent player opens them without that. */
+  const warm = () => warmth ??= new Promise(resolve => {
+    const hush = new window.Audio(recording);
+    hush.muted = true;
+    hush.oncanplaythrough = () => hush.play().then(() => hush.pause(), () => {}).then(resolve);
+    window.setTimeout(resolve, 600);
+  });
   const wake = async () => {
+    if (!audio && "chrome" in window) await warm();
     const context = audio ??= new window.AudioContext({ latencyHint: "interactive" });
     if (context.state !== "running") await context.resume();
     return context;
