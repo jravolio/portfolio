@@ -53,6 +53,7 @@ body:is(.broken, .dark) { background-color: #050102; background-image: none; tex
 #chrome button { position: static; font: inherit; text-shadow: inherit }
 .grill { isolation: isolate; touch-action: pan-y }
 #chrome .grill button { position: fixed; top: 0; left: 0; border-radius: 12px }
+#chrome.over .grill button { pointer-events: none }
 #chrome :is(.grill button, .jaw):focus-visible { outline: 2px solid #f6eef0; outline-offset: 3px }
 .jaw {
   position: fixed;

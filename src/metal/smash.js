@@ -110,6 +110,7 @@ function setupMetal(sound, drawHammer, song, type) {
     landed = state.depth >= joined;
     state.focus = unravel(state.depth).home;
     document.body.style.setProperty("--home", String(state.focus));
+    side.classList.toggle("over", state.focus === 1);
     if (gap) booth?.follow(unravel(state.depth));
     const here = Math.min(joined, Math.round(state.depth));
     if (here !== chapter && (landed || here < joined)) status.value = chapters[chapter = here];
@@ -245,6 +246,7 @@ function setupMetal(sound, drawHammer, song, type) {
   }
 
   function disarm() {
+    status.value = "";
     mode = "whole";
     hits = 0;
     shards = [];

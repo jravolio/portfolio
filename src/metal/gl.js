@@ -126,9 +126,15 @@ function openMetal(canvas) {
       gl.deleteFramebuffer(old.frame);
     }
   }
+  async function idle() {
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    while (fence && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) await pause();
+    gl.deleteSync(fence);
+  }
   async function link() {
     while (parallel && !gl.isContextLost() && !programs.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) await pause();
     for (const { finish } of programs) finish();
   }
-  return { gl, link, program, texture, target, stage, into, draw, drop };
+  return { gl, link, idle, program, texture, target, stage, into, draw, drop };
 }

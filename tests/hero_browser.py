@@ -751,7 +751,7 @@ def check_metal(browser):
     page.locator(".shield").wait_for()
     page.keyboard.press("Escape")
     assert not page.locator(".shield").count() and side.is_hidden()
-    assert page.evaluate("document.activeElement.id") == "hammer"
+    assert page.evaluate("document.activeElement.id") == "hammer" and page.evaluate("document.querySelector('#damage').value") == ""
     hammer.click()
     # The way back has to find the spot where the page broke.
     page.evaluate("scrollTo(0, 260)")
@@ -870,6 +870,7 @@ def check_metal(browser):
     page.evaluate(drop, 7.95)
     page.wait_for_function("document.body.style.getPropertyValue('--home') === '1'")
     page.wait_for_timeout(500)
+    assert page.evaluate("!document.elementsFromPoint(300, 200).some(part => part.closest('.grill button'))")
     glass = page.screenshot()
     # The glass goes along with a visitor who keeps scrolling. The page is held again as soon as it is let go.
     page.evaluate("""() => {

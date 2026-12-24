@@ -6,7 +6,7 @@
 function makeWorld(canvas) {
   const metal = openMetal(canvas);
   if (!metal) return null;
-  const { gl, link, program, texture, target, stage, into, draw, drop } = metal;
+  const { gl, link, idle, program, texture, target, stage, into, draw, drop } = metal;
   const ripple = program(metalShaders.ripple), blur = program(metalShaders.blur);
   const lift = program(mouthShaders.lift), print = program(mouthShaders.print);
   const glass = program(metalShaders.glass, metalShaders.shard);
@@ -167,6 +167,7 @@ function makeWorld(canvas) {
       advance(0);
       paint();
       gl.disable(gl.SCISSOR_TEST);
+      await idle();
     }
   }
 
