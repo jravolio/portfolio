@@ -105,11 +105,11 @@ function makeWorld(canvas) {
     if (!scene) return;
     const { time, pulse } = state;
     const torch = inside() ? [pointer.x / width * 2 - 1, 1 - pointer.y / height * 2] : [-.4, .5];
-    mouth.pour(time);
+    mouth.pour(time, pools.ripple.texture);
     into(scene);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    mouth.render({ time, pulse, torch, waves: pools.ripple.texture }, { page: photo, pixels: [scene.width, scene.height], whole: state.focus });
+    mouth.render({ time, pulse, torch }, { page: photo, pixels: [scene.width, scene.height], whole: state.focus });
     gl.disable(gl.DEPTH_TEST);
     mouth.sparks(blows, [width, height]);
     scene.resolve();

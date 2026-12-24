@@ -46,10 +46,8 @@ float gleam(float x, float tail) {
   return smoothstep(w, -w, x) * exp(min(x, 0.) / tail);
 }
 // Oil-black metal. Six wavelengths leave each lamp at slightly different angles, which paints the thin bands.
-vec3 oil(vec3 n, vec2 at) {
+vec3 oil(vec3 n, float near, float other) {
   vec3 c = vec3(.0022, .0016, .003);
-  float near = smoothstep(-.10, .30, noise(at * .9 + vec2(3.1, time * .03)));
-  float other = smoothstep(-.05, .32, noise(at * .8 + vec2(-6.4, 2.2 - time * .035)));
   float key = dot(n.xy, vec2(.38, .92)), back = dot(n.xy, vec2(-.93, .22)), low = dot(n.xy, vec2(.30, -.95));
   for (int i = 0; i < 6; i++) {
     float w = float(i) / 5.;
@@ -265,11 +263,11 @@ void main() {
 }`,
 
   // A grid whose first axis runs around the mouth and whose second runs outwards from the opening.
-  flesh: noiseGlsl + lensGlsl + `
+  mould: noiseGlsl + lensGlsl + `
 uniform vec4 shape;   // half width, upper edge, lower edge, corner height
 uniform vec4 lipSize; // upper thickness, lower thickness, tremble, tension
 uniform sampler2D waves; uniform ivec2 grid;
-out vec3 normal; out vec3 view; out vec2 skin; out vec3 spot; out float inside;
+out vec4 color;
 const float tau = 6.2831853;
 vec3 sheet(vec2 q) {
   float a = q.x * tau, s = q.y;
@@ -286,13 +284,15 @@ vec3 sheet(vec2 q) {
   thick *= mix(.42, 1., smoothstep(.0, .42, abs(d)));
   // Creases run across the lips and pull into the skin around them.
   vec2 ring = vec2(c, d);
-  float crease = noise(ring * 9. + s * .5 + time * .04);
-  thick *= 1. + .04 * crease + lipSize.z * .06 * sin(a * 23. + time * 60.);
   float roll = clamp(s / .30, 0., 1.), far = max(0., s - .30) / .70;
-  float beta = roll * 1.5708;
-  float r = thick * (1. - cos(beta)) + far * far * 3.4 + far * .55;
-  float z = thick * 1.25 * sin(beta) - .24 * (1. - smoothstep(0., .16, s));
   float beyond = far * far * 3.4 + far * .55;
+  vec2 spots[3] = vec2[3](ring * 9. + s * .5 + time * .04, ring * 2.1 + 2. + beyond * .5 - time * .05, ring * 4.3 - beyond * .7);
+  float grain[3];
+  for (int i = 0; i < 3 * one; i++) grain[i] = noise(spots[i]);
+  thick *= 1. + .04 * grain[0] + lipSize.z * .06 * sin(a * 23. + time * 60.);
+  float beta = roll * 1.5708;
+  float r = thick * (1. - cos(beta)) + beyond;
+  float z = thick * 1.25 * sin(beta) - .24 * (1. - smoothstep(0., .16, s));
   float fall = exp(-pow(beyond / (thick * 1.55), 2.));
   z = roll < 1. ? z : thick * 1.25 * fall;
   vec2 at = edge + out2 * r;
@@ -303,18 +303,29 @@ vec3 sheet(vec2 q) {
   vec2 g = f + 1.15 * vec2(noise(f * .9 + 3.1), noise(f * .9 + vec2(7.4, time * .04)));
   float ridge = noise(g * vec2(.7, 1.2) + 4.);
   float fold = noise(g * .95) * 1.1 - sqrt(ridge * ridge + .012) * .9;
-  float rays = noise(ring * 2.1 + 2. + beyond * .5 - time * .05) + .25 * noise(ring * 4.3 - beyond * .7);
+  float rays = grain[1] + .25 * grain[2];
   z += loose * fold * .30 + (1. - fall) * pull * rays * (.16 + .14 * lipSize.w);
   z -= .20 * at.x * at.x * smoothstep(1.9, .3, abs(at.x)) + .30 * smoothstep(.3, 1.9, abs(at.x));
   vec4 clip = lens(vec3(at, z));
-  z += clamp(texture(waves, clip.xy / clip.w * .5 + .5).r, -1., 1.) * .014 * smoothstep(.25, .5, s);
+  z += clamp(textureLod(waves, clip.xy / clip.w * .5 + .5, 0.).r, -1., 1.) * .014 * smoothstep(.25, .5, s);
   return vec3(at, z);
 }
 void main() {
-  vec2 q = vec2(gl_VertexID % grid.x, gl_VertexID / grid.x) / vec2(grid - 1);
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  int side = at.y / grid.y;
+  vec2 q = vec2(at.x, at.y % grid.y) / vec2(grid - 1);
   float e = 1. / float(grid.x), k = q.y > .995 ? -1. : 1.;
-  vec3 p = sheet(q);
-  vec3 n = normalize(cross(sheet(q + vec2(0, k * .004)) - p, sheet(q + vec2(e, 0)) - sheet(q - vec2(e, 0))) * k);
+  color = vec4(sheet(q + (side == 0 ? vec2(0) : side == 1 ? vec2(0, k * .004) : vec2(side == 2 ? e : -e, 0))), 1);
+}`,
+  flesh: lensGlsl + `
+uniform sampler2D hide; uniform ivec2 grid;
+out vec3 normal; out vec3 view; out vec2 skin; out vec3 spot; out float inside;
+vec3 sheet(int side) { return texelFetch(hide, ivec2(gl_VertexID % grid.x, gl_VertexID / grid.x + side * grid.y), 0).xyz; }
+void main() {
+  vec2 q = vec2(gl_VertexID % grid.x, gl_VertexID / grid.x) / vec2(grid - 1);
+  float k = q.y > .995 ? -1. : 1.;
+  vec3 p = sheet(0);
+  vec3 n = normalize(cross(sheet(1) - p, sheet(2) - sheet(3)) * k);
   vec3 at = aim(p);
   normal = aim(n); view = normalize(vec3(at.xy * .16, at.z - look.z)); skin = q; spot = p;
   inside = smoothstep(.16, .0, q.y);
@@ -330,12 +341,15 @@ void main() {
   float facing = max(0., -dot(n, v));
   float rim = pow(1. - facing, 3.);
   float lips = smoothstep(.44, .30, skin.y);
+  vec2 spots[4] = vec2[4](spot.xy * .9 + vec2(3.1, time * .03), spot.xy * .8 + vec2(-6.4, 2.2 - time * .035), spot.xy * 4., vec2(spot.x * 2.3 + time * .05, 1.));
+  float grain[4];
+  for (int i = 0; i < 4 * one; i++) grain[i] = noise(spots[i]);
   // The lamps' hard edges would cut across the wet inner rim.
-  vec3 c = oil(n, spot.xy) * mix(1., .45 * smoothstep(.12, .30, skin.y), lips);
+  vec3 c = oil(n, smoothstep(-.10, .30, grain[0]), smoothstep(-.05, .32, grain[1])) * mix(1., .45 * smoothstep(.12, .30, skin.y), lips);
   // Lips are wetter: one hard light along the top and a red bounce from below.
-  float over = r.y + .04 * noise(spot.xy * 4.);
+  float over = r.y + .04 * grain[2];
   float softbox = gleam(.50 - over, mix(.045, .085, lips));
-  float gather = .30 + .70 * smoothstep(-.25, .35, noise(vec2(spot.x * 2.3 + time * .05, 1.)));
+  float gather = .30 + .70 * smoothstep(-.25, .35, grain[3]);
   c += max(lips, .35 * smoothstep(.75, .40, skin.y)) * vec3(2.5, 2.3, 2.35) * softbox * gather * smoothstep(1.25, .35, abs(spot.x));
   c += lips * vec3(.62, .004, .016) * (gleam(r.y + .30, .16) * .55 + gleam(r.y + .62, .10) * .7) * (1. + pulse * .8);
   c += room(r, .02, 1.) * rim * .35;

@@ -37,6 +37,8 @@ function openMetal(canvas) {
         const info = gl.getActiveUniform(id, i);
         if (info) uniforms.set(info.name, { type: info.type, at: gl.getUniformLocation(id, info.name) });
       }
+      gl.useProgram(id);
+      gl.uniform1i(uniforms.get("one")?.at ?? null, 1);
     };
     /** Bind the program and its values. Textures take units in the order given. @type {Program} */
     const use = values => {
@@ -79,7 +81,7 @@ function openMetal(canvas) {
 
   /** @param {number} width @param {number} height @param {number} [format] @returns {Target} */
   function target(width, height, format = gl.RGBA16F, mips = false) {
-    const id = texture(format !== gl.R32F, mips);
+    const id = texture(format !== gl.R32F && format !== gl.RGBA32F, mips);
     gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1, format, width, height);
     const frame = /** @type {WebGLFramebuffer} */ (gl.createFramebuffer());
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
