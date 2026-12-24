@@ -1025,6 +1025,7 @@ def check_waiting(browser):
     # Leaving a visit before it has loaded anything brings the homepage back where it was.
     page.evaluate("location.hash = '#chrome'")
     page.wait_for_function("!document.querySelector('main').checkVisibility({ visibilityProperty: true })")
+    assert page.evaluate("getComputedStyle(document.body, '::before').visibility") == "hidden"
     page.go_back()
     page.wait_for_function(home)
     page.evaluate("location.hash = '#chrome'")

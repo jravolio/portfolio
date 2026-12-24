@@ -39,7 +39,7 @@
 .print { z-index: 1; inset: 0 auto auto 0; transform-origin: 0 0; will-change: transform, opacity }
 #damage { top: 0; left: 0; width: 1px; overflow: hidden }
 body:is(.broken, .dark) { background-color: #050102; background-image: none; text-shadow: none }
-.dark > :is(main, footer, canvas) { visibility: hidden }
+body:is(.broken, .dark)::before, .dark > :is(main, footer, canvas) { visibility: hidden }
 #chrome {
   position: absolute;
   inset: 0 0 auto;
