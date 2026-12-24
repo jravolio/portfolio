@@ -7,10 +7,10 @@ function makeWorld(canvas) {
   const metal = openMetal(canvas);
   if (!metal) return null;
   const { gl, link, idle, program, texture, target, stage, into, draw, drop } = metal;
-  const ripple = program(metalShaders.ripple), blur = program(metalShaders.blur);
-  const lift = program(mouthShaders.lift), print = program(mouthShaders.print);
   const glass = program(metalShaders.glass, metalShaders.shard);
   const gap = program(metalShaders.gap, metalShaders.shard);
+  const ripple = program(metalShaders.ripple), blur = program(metalShaders.blur);
+  const lift = program(mouthShaders.lift), print = program(mouthShaders.print);
   const mouth = makeMouth(metal);
   const { pose, teeth } = mouth;
 
@@ -40,6 +40,8 @@ function makeWorld(canvas) {
   /** @type {number[]} */
   let drip = [0, 0, 0, 0];
   let owed = 0;
+  /** The mouth can be drawn. Until then the cracks open on the dark. */
+  let lit = false;
   // Pixels drawn per frame. Slow machines give some up.
   let budget = 3.2e6, slow = 0;
 
@@ -74,7 +76,7 @@ function makeWorld(canvas) {
     owed = Math.min(owed + dt * 60, 3);
     const inside = pointer.px > -1e3;
     let force = inside ? Math.min(.3, Math.hypot(pointer.x - pointer.px, pointer.y - pointer.py) / 260) : 0;
-    for (; owed >= 1; owed--) {
+    for (; lit && owed >= 1; owed--) {
       into(pools.last);
       ripple({
         last: pools.ripple.texture, cell: [1 / pools.ripple.width, 1 / pools.ripple.height], aspect: width / height,
@@ -99,19 +101,17 @@ function makeWorld(canvas) {
     }
   }
 
-  function paint() {
+  function breathe() {
     if (!scene) return;
     const { time, pulse } = state;
-    const view = [width, height], pixels = [canvas.width, canvas.height];
     const torch = inside() ? [pointer.x / width * 2 - 1, 1 - pointer.y / height * 2] : [-.4, .5];
-    gl.disable(gl.BLEND);
     mouth.pour(time);
     into(scene);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     mouth.render({ time, pulse, torch, waves: pools.ripple.texture }, { page: photo, pixels: [scene.width, scene.height], whole: state.focus });
     gl.disable(gl.DEPTH_TEST);
-    mouth.sparks(blows, view);
+    mouth.sparks(blows, [width, height]);
     scene.resolve();
 
     into(pools.haze);
@@ -125,7 +125,14 @@ function makeWorld(canvas) {
         [pools.haze, pools.swap] = [pools.swap, pools.haze];
       }
     }
-
+  }
+  function paint() {
+    if (!scene) return;
+    const { time, pulse } = state;
+    const view = [width, height], pixels = [canvas.width, canvas.height];
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    if (lit) breathe();
     into(null);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -147,28 +154,41 @@ function makeWorld(canvas) {
   }
   const inside = () => pointer.x > -1e3;
 
+  /** One pixel of what is set, which is enough to have its shaders built. */
+  function dab() {
+    gl.scissor(0, 0, 1, 1);
+    gl.enable(gl.SCISSOR_TEST);
+    owed = 1;
+    advance(0);
+    paint();
+    gl.disable(gl.SCISSOR_TEST);
+  }
+  async function sharpen() {
+    await link(glass, gap);
+    mesh([{ points: [[0, 0], [1, 0], [1, 1], [0, 1]], loose: true, start: 1 }], [0, 0]);
+    dab();
+    mesh([], [0, 0]);
+    await idle();
+  }
   async function rehearse() {
     await link();
-    mesh([{ points: [[0, 0], [1, 0], [1, 1], [0, 1]], loose: true, start: 1 }], [0, 0]);
-    blows.push({ x: 0, y: 0, seed: 0, age: 0 });
-    gl.scissor(0, 0, 1, 1);
-    const scenes = [0, 0, 1.6, 2.7, 3.5, 4.6, 5.4, 6, 6.8, 0];
-    for (const [i, depth] of scenes.entries()) {
+    for (const [i, depth] of [0, 0, 1.6, 2.7, 3.5, 4.6, 5.4, 6, 6.8].entries()) {
       await pause();
-      const last = i === scenes.length - 1;
-      Object.assign(state, { depth, full: i > 0 && !last });
-      if (last) {
-        mesh([], [0, 0]);
-        blows = [];
-      }
+      const { depth: was, full } = state, shown = vertices;
+      Object.assign(state, { depth, full: i > 0 });
+      blows = [{ x: 0, y: 0, seed: 0, age: 0 }];
+      vertices = 0;
+      lit = true;
       sink();
-      gl.enable(gl.SCISSOR_TEST);
-      owed = 1;
-      advance(0);
-      paint();
-      gl.disable(gl.SCISSOR_TEST);
+      dab();
+      lit = false;
+      vertices = shown;
+      blows = [];
+      Object.assign(state, { depth: was, full });
+      sink();
       await idle();
     }
+    lit = true;
   }
 
   /** @param {Parameters<typeof shardMesh>[0]} shards @param {[number, number]} hit */
@@ -181,7 +201,7 @@ function makeWorld(canvas) {
 
   resize();
   return {
-    state, pointer, pose, teeth, resize, sink, advance, paint, rehearse, fit: mesh, engrave: mouth.engrave, splashAt: mouth.splashAt,
+    state, pointer, pose, teeth, resize, sink, advance, paint, sharpen, rehearse, fit: mesh, engrave: mouth.engrave, splashAt: mouth.splashAt,
     boxes: () => mouth.boxes().map(([x, y, w, h, near, roll]) => [x * width, y * height, w * width, h * height, near, roll]),
     /** Pixels to one mouth unit. */
     unit: () => mouth.reach() * width / 2,

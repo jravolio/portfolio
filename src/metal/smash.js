@@ -50,6 +50,8 @@ function setupMetal(sound, drawHammer, song, type) {
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
   let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0, shots = 0, turn = 0;
 
+  /** The glass comes first, and everything behind it after. @type {Promise<void>} */
+  let sharp;
   /** @type {Promise<void>} */
   let ready;
   let rehearsed = false;
@@ -74,8 +76,10 @@ function setupMetal(sound, drawHammer, song, type) {
         swing, still: () => reduced.matches, booth: () => sound.muted() ? undefined : booth,
         say: text => { status.value = text; }, redraw: () => { if (reduced.matches) tick(0); },
       });
-      ready = Promise.all([world.rehearse(), document.fonts.load("italic 700 20px 'Archivo Poster'")]).then(() => {
+      sharp = world.sharpen();
+      ready = sharp.then(() => Promise.all([world?.rehearse(), document.fonts.load("italic 700 20px 'Archivo Poster'")])).then(() => {
         world?.engrave();
+        if (!hits) world?.paint();
         canvas.style.visibility = "";
         rehearsed = true;
       }).catch(error => {
@@ -265,7 +269,7 @@ function setupMetal(sound, drawHammer, song, type) {
       world.fit([], [0, 0]);
       Object.assign(world.state, { full: false, depth: 0, focus: 0 });
       world.sink();
-      if (rehearsed) world.paint();
+      if (rehearsed) world.paint(); else canvas.style.visibility = "hidden";
     }
   }
 
@@ -305,11 +309,13 @@ function setupMetal(sound, drawHammer, song, type) {
       const impact = new Promise(resolve => window.setTimeout(resolve, 118));
       try { await Promise.all([hits ? null : shoot(), impact]); } catch (error) { window.console.error(error); }
     }
-    await ready;
+    await sharp.catch(() => {});
+    if (reduced.matches || !print || hits === 2) await ready;
     if (mine !== turn || mode !== "armed") return;
     busy = false;
     if (reduced.matches || !print) return open(true);
     if (!hits) {
+      canvas.style.visibility = "";
       world.state.clock = 0;
       const h = window.innerHeight;
       shards = [{ points: [[0, 0], [wide, 0], [wide, h], [0, h]], loose: false, start: 1e6 }];

@@ -9,8 +9,9 @@ function openMetal(canvas) {
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null;
   const empty = gl.createVertexArray();
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
-  /** @type {{id: WebGLProgram, finish: () => void}[]} */
-  const programs = [];
+  /** @typedef {(values: Record<string, any>) => void} Program */
+  /** @type {{id: WebGLProgram, use: Program, finish: () => void}[]} */
+  let programs = [];
 
   function program(fragment, vertex = metalShaders.screen) {
     const id = /** @type {WebGLProgram} */ (gl.createProgram());
@@ -24,7 +25,7 @@ function openMetal(canvas) {
     gl.linkProgram(id);
     /** @type {Map<string, {type: number, at: WebGLUniformLocation | null}>} */
     const uniforms = new Map();
-    programs.push({ id, finish() {
+    const finish = () => {
       if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
         throw new Error(stages.map(shader => gl.getShaderInfoLog(shader)).join("\n") || gl.getProgramInfoLog(id) || "Shader failed");
       }
@@ -32,9 +33,9 @@ function openMetal(canvas) {
         const info = gl.getActiveUniform(id, i);
         if (info) uniforms.set(info.name, { type: info.type, at: gl.getUniformLocation(id, info.name) });
       }
-    } });
-    /** Bind the program and its values. Textures take units in the order given. @param {Record<string, any>} values */
-    return values => {
+    };
+    /** Bind the program and its values. Textures take units in the order given. @type {Program} */
+    const use = values => {
       gl.useProgram(id);
       let unit = 0;
       for (const [name, value] of Object.entries(values)) {
@@ -52,6 +53,8 @@ function openMetal(canvas) {
         else gl.uniform4fv(uniform.at, value);
       }
     };
+    programs.push({ id, use, finish });
+    return use;
   }
 
   function texture(smooth = true, mips = false) {
@@ -132,9 +135,12 @@ function openMetal(canvas) {
     while (fence && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) await pause();
     gl.deleteSync(fence);
   }
-  async function link() {
-    while (parallel && !gl.isContextLost() && !programs.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) await pause();
-    for (const { finish } of programs) finish();
+  /** @param {Program[]} wanted All that are left, if none are named. */
+  async function link(...wanted) {
+    const batch = programs.filter(({ use }) => !wanted.length || wanted.includes(use));
+    while (parallel && !gl.isContextLost() && !batch.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) await pause();
+    for (const { finish } of batch) finish();
+    programs = programs.filter(one => !batch.includes(one));
   }
   return { gl, link, idle, program, texture, target, stage, into, draw, drop };
 }

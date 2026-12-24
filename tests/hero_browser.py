@@ -998,14 +998,18 @@ def check_waiting(browser):
     page.set_default_timeout(15000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # The code waits for late(), and the graphics card is not done before window.compiled.
+    # The code waits for late(), and the graphics card is not done before window.compiled. The glass can come first.
     page.add_init_script("""{
-      const { getExtension, getProgramParameter } = WebGL2RenderingContext.prototype;
+      const { getExtension, getProgramParameter, linkProgram } = WebGL2RenderingContext.prototype, linked = [];
+      WebGL2RenderingContext.prototype.linkProgram = function (program) {
+        linked.push(program);
+        linkProgram.call(this, program);
+      };
       WebGL2RenderingContext.prototype.getExtension = function (name) {
         return name === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: 0x91B1 } : getExtension.call(this, name);
       };
       WebGL2RenderingContext.prototype.getProgramParameter = function (program, name) {
-        return name === 0x91B1 ? !!window.compiled : getProgramParameter.call(this, program, name);
+        return name === 0x91B1 ? !!window.compiled || !!window.glassy && linked.indexOf(program) < 2 : getProgramParameter.call(this, program, name);
       };
       window.hold = () => { document.head.append = script => {
         window.late = () => { delete document.head.append; document.head.append(script); };
@@ -1115,6 +1119,23 @@ def check_waiting(browser):
     page.wait_for_selector("body.broken", state="attached")
     page.go_back()
     page.wait_for_function(home)
+
+    # The first two hits need nothing but the glass. The last one waits for the mouth behind it.
+    page.reload()
+    page.wait_for_selector("body.ready", state="attached")
+    page.evaluate("window.glassy = true")
+    press()
+    shield.wait_for()
+    for line in ["Cracked. Two more hits.", "Badly cracked. One more hit."]:
+        page.mouse.click(290, 200)
+        page.wait_for_function("text => document.querySelector('#damage').value === text", arg=line)
+        assert page.locator("#metal").is_visible()
+    page.mouse.click(290, 200)
+    page.wait_for_timeout(400)
+    assert main.is_visible() and not page.locator("body.broken").count()
+    page.evaluate("window.compiled = true")
+    page.wait_for_selector("body.broken", state="attached")
+    page.wait_for_function("document.querySelectorAll('.grill button')[8].getAttribute('aria-label') === 'Step 9, top, chrome hat'")
     assert not errors, errors
     page.close()
 
