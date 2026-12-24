@@ -36,7 +36,7 @@ export const SITE = {
   projectNote: "I built this to turn our recordings into recaps and a wiki.",
   metal: {
     title: "Run your mouth",
-    hint: "32 teeth, 16 steps. Hit a tooth to change the beat. Pull the jaw shut and it mumbles.",
+    hint: "32 teeth, 16 steps. Hit a tooth to change the beat. Pull the jaw shut and it mumbles. Scroll and they come loose.",
     legend: { chrome: "is a hat", ice: "is a roll", gold: "is a clap", blood: "is an 808" },
     fresh: "New grill",
     bare: "Knock them all out",

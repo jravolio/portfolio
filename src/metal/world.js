@@ -1,4 +1,4 @@
-/* global openMetal, metalShaders, mouthShaders, makeMouth, shardMesh, shardStride */
+/* global openMetal, metalShaders, mouthShaders, makeMouth, shardMesh, shardStride, lerp */
 /**
  * Everything drawn in liquid metal: the mouth, the pool under its skin and the flying glass.
  * @param {HTMLCanvasElement} canvas
@@ -14,7 +14,8 @@ function makeWorld(canvas) {
   const mouth = makeMouth(metal);
   const { pose, teeth } = mouth;
 
-  const photo = texture();
+  const photo = texture(true, true);
+  let paper = [1, 1];
   const pane = gl.createVertexArray();
   const corners = gl.createBuffer();
   gl.bindVertexArray(pane);
@@ -33,7 +34,7 @@ function makeWorld(canvas) {
   /** @type {Record<string, ReturnType<typeof target>>} */
   let pools = {};
   const pointer = { x: -1e4, y: -1e4, px: -1e4, py: -1e4 };
-  const state = { clock: 0, strain: 0, full: false, time: 0, pulse: 0, jolt: 0 };
+  const state = { clock: 0, strain: 0, full: false, time: 0, pulse: 0, jolt: 0, depth: 0, focus: 0 };
   /** @type {{x: number, y: number, seed: number, age: number}[]} */
   let blows = [];
   /** @type {number[]} */
@@ -43,8 +44,8 @@ function makeWorld(canvas) {
   let budget = 3.2e6, slow = 0;
 
   function resize() {
-    width = document.documentElement.clientWidth;
-    height = window.innerHeight;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
     const density = Math.min(2, window.devicePixelRatio);
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
@@ -56,6 +57,12 @@ function makeWorld(canvas) {
     const grid = Math.round(180 * Math.min(2.2, width / height));
     scene = stage(w, h);
     pools = { ripple: target(grid, 180), last: target(grid, 180), haze: target(w >> 2, h >> 2), swap: target(w >> 2, h >> 2) };
+  }
+
+  function sink() {
+    const [w, h] = paper, { depth, focus } = state;
+    const scale = lerp(Math.min(width * .92 / w, (height - 132) / h), Math.max(width / w, height / h), focus);
+    mouth.sink(depth, { x: 0, y: lerp(20 / height, 0, focus), w: w * scale / width, h: h * scale / height, across: w > h ? 8 : 4 });
   }
 
   /** @param {number} dt */
@@ -99,7 +106,7 @@ function makeWorld(canvas) {
     into(scene);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    mouth.render({ time, pulse, torch, waves: pools.ripple.texture });
+    mouth.render({ time, pulse, torch, waves: pools.ripple.texture }, { page: photo, pixels: [scene.width, scene.height], whole: state.focus });
     gl.disable(gl.DEPTH_TEST);
     mouth.sparks(blows, view);
     scene.resolve();
@@ -121,7 +128,7 @@ function makeWorld(canvas) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const world = scene.flat.texture;
     if (state.full) {
-      print({ scene: world, haze: pools.haze.texture, time, jolt: state.jolt });
+      print({ scene: world, haze: pools.haze.texture, time, jolt: state.jolt, whole: state.focus });
       draw();
     }
     if (!vertices) return;
@@ -132,14 +139,15 @@ function makeWorld(canvas) {
     }
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    glass({ view, pixels, photo, world, clock: state.clock, strain: state.strain, pulse });
+    glass({ view, paper, pixels, photo, world, clock: state.clock, strain: state.strain, pulse });
     gl.drawArrays(gl.TRIANGLES, 0, vertices);
   }
   const inside = () => pointer.x > -1e3;
 
   resize();
   return {
-    state, pointer, pose, teeth, resize, advance, paint, boxes: mouth.boxes, engrave: mouth.engrave,
+    state, pointer, pose, teeth, resize, sink, advance, paint, engrave: mouth.engrave,
+    boxes: () => mouth.boxes().map(([x, y, w, h, near, roll]) => [x * width, y * height, w * width, h * height, near, roll]),
     /** Pixels to one mouth unit. */
     unit: () => mouth.reach() * width / 2,
     /** Metal running off a tooth. @param {number} i */
@@ -154,6 +162,8 @@ function makeWorld(canvas) {
     glaze(picture) {
       gl.bindTexture(gl.TEXTURE_2D, photo);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      paper = [picture.width, picture.height].map(size => size / Math.min(2, window.devicePixelRatio));
     },
     /** @param {Parameters<typeof shardMesh>[0]} shards @param {[number, number]} hit */
     fit(shards, hit) {

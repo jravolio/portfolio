@@ -1,4 +1,4 @@
-/* global mouthShaders, metalShaders, makeFoundry */
+/* global mouthShaders, metalShaders, makeFoundry, unravel, adrift, ease, lerp */
 /**
  * @typedef {{metal: number, was: number, pour: number, heat: number, light: number}} Tooth
  * One tooth is one step. `metal` is 0 for bone, 1 chrome, 2 ice, 3 blood, 4 gold.
@@ -66,10 +66,10 @@ function makeMouth(metal) {
   const single = meshOf(ball.points, ball.faces);
   const row = meshOf(ball.points, ball.faces);
   gl.bindBuffer(gl.ARRAY_BUFFER, seats);
-  gl.bufferData(gl.ARRAY_BUFFER, 32 * 64, gl.DYNAMIC_DRAW);
-  for (let i = 0; i < 4; i++) {
+  gl.bufferData(gl.ARRAY_BUFFER, 32 * 96, gl.DYNAMIC_DRAW);
+  for (let i = 0; i < 6; i++) {
     gl.enableVertexAttribArray(i + 1);
-    gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 64, i * 16);
+    gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 96, i * 16);
     gl.vertexAttribDivisor(i + 1, 1);
   }
   // One letter to a tooth, cast in the same foundry as the jaw.
@@ -89,14 +89,16 @@ function makeMouth(metal) {
   }); };
   const skin = gridOf(400, 120), ridge = gridOf(260, 16);
   const plan = texture();
-  const line = new Float32Array(128 * 2 * 4), instances = new Float32Array(32 * 16);
+  const line = new Float32Array(128 * 2 * 4), instances = new Float32Array(32 * 24);
 
   /** @type {Tooth[]} Sixteen above, then sixteen below, both from left to right. */
   const teeth = Array.from({ length: 32 }, () => ({ metal: 0, was: 0, pour: 0, heat: 0, light: 0 }));
   const pose = { part: 0, open: 0, tremble: 0, tongue: 0, lookX: 0, lookY: 0, swing: 0, party: 0, grin: 0 };
   /** @type {{x: number, y: number, born: number, long: number}[]} */
   const drips = [];
-  const lens = { frame: [1, 1, 0, 0], far: 6, spread: 1.17, tall: 1 };
+  const lens = { frame: [1, 1, 0, 0], far: 6, spread: 1.17, tall: 1, fall: 0, narrow: 0 };
+  let way = unravel(0);
+  let sheet = { x: 0, y: 0, w: 1, h: 1, across: 8 };
   /** @type {{x: number, y: number, z: number, yaw: number, half: number, height: number, deep: number, side: number, point: number}[]} */
   let places = [];
 
@@ -108,7 +110,18 @@ function makeMouth(metal) {
     const bite = Math.sin(lens.spread) + .02;
     const half = Math.min(width * (.36 + narrow * .12), height * .70);
     lens.frame = [half / bite / (width / 2), half / bite / (height / 2), 0, -.01 + narrow * .12];
+    lens.narrow = ease(-1.38, -.6, -width / height);
   }
+
+  /** @param {number} depth @param {typeof sheet} place */
+  function sink(depth, place) {
+    way = unravel(depth);
+    sheet = place;
+    lens.fall = Math.min(.95, depth) * 1.24 / lens.frame[1];
+  }
+  const floating = i => adrift(i, way, {
+    frame: lens.frame, narrow: lens.narrow, sheet, sway: pose.lookX * 1.6 * (1 - way.glass), kick: teeth[i].heat ** 2, light: teeth[i].light,
+  });
 
   // Behind closed lips the teeth sit back, and they come forward with the grin.
   const sunk = () => (pose.part - 1) * .5;
@@ -152,7 +165,7 @@ function makeMouth(metal) {
     [x, z] = turn(x, z, pose.lookX);
     [y, z] = turn(y, z, pose.lookY);
     const w = 1 - z / lens.far;
-    return [(x * lens.frame[0] / w + lens.frame[2]) * .5 + .5, .5 - (y * lens.frame[1] / w + lens.frame[3]) * .5];
+    return [(x * lens.frame[0] / w + lens.frame[2]) * .5 + .5, .5 - ((y + lens.fall) * lens.frame[1] / w + lens.frame[3]) * .5];
   }
 
   function advance(dt) {
@@ -171,15 +184,21 @@ function makeMouth(metal) {
     return [wide, part * .30 * rest + .012, part * (.25 * rest + open * .98) + .012, .055 + grin * .10 - (1 - part) * .05 - open * .16];
   }
 
-  /** @param {{time: number, pulse: number, waves: WebGLTexture, torch: number[]}} light */
-  function render({ time, pulse, waves, torch }) {
+  /**
+   * @param {{time: number, pulse: number, waves: WebGLTexture, torch: number[]}} light
+   * @param {{page: WebGLTexture, pixels: number[], whole: number}} forged
+   */
+  function render({ time, pulse, waves, torch }, { page, pixels, whole }) {
     settle();
     const look = [pose.lookX, pose.lookY, lens.far];
-    const common = { frame: lens.frame, look, time, pulse, torch, shape: shape() };
+    const { veil } = way;
+    const common = { frame: lens.frame, look, time, pulse, torch, shape: shape(), fall: lens.fall, sink: (1 - veil) * .49, veil };
     const glow = pose.part * (.35 + pulse * .9 + pose.open * .5);
-    gl.disable(gl.DEPTH_TEST);
-    throat({ ...common, glow });
-    draw();
+    if (veil) {
+      gl.disable(gl.DEPTH_TEST);
+      throat({ ...common, glow });
+      draw();
+    }
     gl.enable(gl.DEPTH_TEST);
 
     const blob = (which, place, bulk, tint, gloss, more = [0, 0, 0, 0]) => {
@@ -187,30 +206,37 @@ function makeMouth(metal) {
       gl.bindVertexArray(single);
       gl.drawElements(gl.TRIANGLES, ball.faces.length, gl.UNSIGNED_SHORT, 0);
     };
-    const floor = -drop();
-    blob(3, [0, .30 - .04 * pose.open, -.86, 0], [.075, .15, .075, 0], [.9, .02, .04], .8, [pose.swing, 0, 0, 0]);
-    blob(0, [0, floor - .16 + pose.tongue * .08, -.72, 0], [.54, .26, .52, 0], [.85, .012, .035], 1, [pose.tongue + .25, 0, 0, 0]);
-    blob(1, [0, floor + .10 + pose.tongue * .17, -.42, 0], [.042, .042, .042, 0], [1, 1, 1], 0);
+    if (veil) {
+      const floor = -drop();
+      blob(3, [0, .30 - .04 * pose.open, -.86, 0], [.075, .15, .075, 0], [.9, .02, .04], .8, [pose.swing, 0, 0, 0]);
+      blob(0, [0, floor - .16 + pose.tongue * .08, -.72, 0], [.54, .26, .52, 0], [.85, .012, .035], 1, [pose.tongue + .25, 0, 0, 0]);
+      blob(1, [0, floor + .10 + pose.tongue * .17, -.42, 0], [.042, .042, .042, 0], [1, 1, 1], 0);
 
-    gl.bindTexture(gl.TEXTURE_2D, plan);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 128, 2, 0, gl.RGBA, gl.FLOAT, line);
-    for (const side of [1, -1]) {
-      solid.gum({ ...common, plan, grid: ridge.size, arch: [1, .74, sunk(), 0], ridge: [side, 0, 0, 0] });
-      gl.bindVertexArray(ridge.array);
-      gl.drawElements(gl.TRIANGLES, ridge.count, gl.UNSIGNED_INT, 0);
+      gl.bindTexture(gl.TEXTURE_2D, plan);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 128, 2, 0, gl.RGBA, gl.FLOAT, line);
+      for (const side of [1, -1]) {
+        solid.gum({ ...common, plan, grid: ridge.size, arch: [1, .74, sunk(), 0], ridge: [side, 0, 0, 0] });
+        gl.bindVertexArray(ridge.array);
+        gl.drawElements(gl.TRIANGLES, ridge.count, gl.UNSIGNED_INT, 0);
+      }
     }
 
     places.forEach((p, i) => {
-      const tooth = teeth[i];
+      const tooth = teeth[i], f = floating(i);
       instances.set([p.x, p.y, p.z, p.yaw, p.half, p.height, p.deep, p.side,
-        tooth.metal || tooth.was, tooth.pour, tooth.heat, tooth.light, p.point, i * 1.37 + .5, Math.sin(i * 12.9) * .025, i], i * 16);
+        tooth.metal || tooth.was, tooth.pour, tooth.heat, tooth.light, p.point, i * 1.37 + .5, Math.sin(i * 12.9) * .025, i,
+        f.x, f.y, f.w, f.h, f.yaw, f.roll, f.z, 0], i * 24);
     });
-    solid.teeth({ ...common, party: pose.party, engraving: engraving.texture });
+    solid.teeth({
+      ...common, sink: 0, party: pose.party, engraving: engraving.texture, page, pixels, sheet: [sheet.x, sheet.y, sheet.w, sheet.h],
+      drift: [way.loose, way.split, way.glass, way.latch], loss: [way.scramble, 1 - whole, 0],
+    });
     gl.bindVertexArray(row);
     gl.bindBuffer(gl.ARRAY_BUFFER, seats);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, instances);
     gl.drawElementsInstanced(gl.TRIANGLES, ball.faces.length, gl.UNSIGNED_SHORT, 0, 32);
 
+    if (!veil) return;
     while (drips.length && time - drips[0].born > 4) drips.shift();
     for (const { x, y, born, long } of drips) {
       const age = time - born, fall = Math.max(0, age - 1.5);
@@ -244,11 +270,14 @@ function makeMouth(metal) {
     return faces.map(({ across, top, tall }, i) => {
       const at = i % 16, before = at ? faces[i - 1].across : 2 * across - faces[i + 1].across;
       const after = at < 15 ? faces[i + 1].across : 2 * across - faces[i - 1].across;
-      return [(before + across) / 2, top, (after - before) / 2, tall];
+      const seat = [(before + across) / 2, top, (after - before) / 2, tall, 0, 0];
+      if (!way.loose) return seat;
+      const { x, y, w, h, z, roll } = floating(i);
+      return [(x + 1 - w) / 2, (1 - y - h) / 2, w, h, z, roll].map((to, k) => lerp(seat[k], to, way.loose));
     });
   }
   /** The biting edge of a tooth, in mouth units. @param {number} i @returns {[number, number]} */
   const tip = i => [places[i].x, places[i].y - places[i].side * places[i].height * .96];
   settle();
-  return { teeth, pose, drips, fit, engrave, advance, render, sparks, boxes, tip, reach: () => lens.frame[0] };
+  return { teeth, pose, drips, fit, sink, engrave, advance, render, sparks, boxes, tip, reach: () => lens.frame[0] };
 }

@@ -81,23 +81,33 @@ function makeGrill(side, world, hands) {
   }
   const toothAt = event => buttons.indexOf(/** @type {HTMLButtonElement} */ (document.elementFromPoint(event.clientX, event.clientY)));
   let under = -1, over = -1;
+  /** @type {(() => void) | undefined} */
+  let tap;
   plate.addEventListener("pointerover", event => { over = event.pointerType === "mouse" ? buttons.indexOf(/** @type {HTMLButtonElement} */ (event.target)) : -1; });
   plate.addEventListener("pointerleave", () => { over = -1; });
   plate.addEventListener("pointerdown", event => {
     under = toothAt(event);
     if (under < 0 || event.button) return;
     brush = after(under);
-    hit(under, brush, event.clientX, event.clientY, event.pointerType === "mouse");
+    const { clientX, clientY } = event, [i, metal] = [under, brush];
+    if (event.pointerType === "mouse") hit(i, metal, clientX, clientY, true);
+    else tap = () => { tap = undefined; hit(i, metal, clientX, clientY, false); };
   });
   // Dragging caps every tooth on the way with the same metal.
   plate.addEventListener("pointermove", event => {
     if (brush < 0) return;
     const i = toothAt(event);
     if (i < 0 || i === under) return;
+    tap?.();
     under = i;
     if (teeth[i].metal !== brush) hit(i, brush, event.clientX, event.clientY, event.pointerType === "mouse");
   });
-  for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, () => { brush = -1; letGo(); });
+  for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, () => {
+    if (end === "pointerup") tap?.();
+    tap = undefined;
+    brush = -1;
+    letGo();
+  });
   plate.addEventListener("click", event => {
     const i = buttons.indexOf(/** @type {HTMLButtonElement} */ (event.target));
     if (event.detail || i < 0) return;
@@ -174,17 +184,19 @@ function makeGrill(side, world, hands) {
   const sizes = buttons.map(() => "");
   /** Lay the buttons over the teeth. */
   function place() {
-    const w = window.innerWidth, h = window.innerHeight, boxes = world.boxes();
+    const boxes = world.boxes(), away = state.depth > .3;
     buttons.forEach((button, i) => {
-      const [x, y, wide, tall] = boxes[i];
-      button.style.transform = `translate(${(x * w).toFixed(1)}px, ${(y * h).toFixed(1)}px)`;
-      const size = `${Math.round(wide * w)}px ${Math.round(tall * h)}px`;
+      const [x, y, wide, tall, near, roll] = boxes[i];
+      button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${roll.toFixed(3)}rad)`;
+      button.style.zIndex = String(Math.round(near * 20));
+      const size = `${Math.round(wide)}px ${Math.round(tall)}px`;
       if (size === sizes[i]) return;
       sizes[i] = size;
       [button.style.width, button.style.height] = size.split(" ");
     });
     const [, low, , deep] = boxes[24];
-    jaw.style.transform = `translateY(${((low + deep) * h).toFixed(1)}px)`;
+    jaw.style.transform = `translateY(${(low + deep).toFixed(1)}px)`;
+    if (jaw.hidden !== away) jaw.hidden = away;
   }
 
   return {

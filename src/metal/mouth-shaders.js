@@ -1,19 +1,20 @@
 /* global noiseGlsl */
 // Shared by every solid in the mouth. One unit is half the width of the bite, and y points up.
 const lensGlsl = `
-uniform vec4 frame; uniform vec3 look; uniform float time;
+uniform vec4 frame; uniform vec3 look; uniform float time, fall, sink;
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 vec3 aim(vec3 p) { p.xz = turn(look.x) * p.xz; p.yz = turn(look.y) * p.yz; return p; }
 vec4 lens(vec3 p) {
   p = aim(p);
+  p.y += fall;
   float w = 1. - p.z / look.z;
-  return vec4(p.xy * frame.xy + frame.zw * w, -p.z * .28 * w, w);
+  return vec4(p.xy * frame.xy + frame.zw * w, (sink - p.z * .28) * w, w);
 }
 `;
 
 // The room the metal reflects: one hard softbox overhead, a black horizon, blood on the floor.
 const roomGlsl = noiseGlsl + `
-uniform float time, pulse; uniform vec3 look; uniform vec2 torch;
+uniform float time, pulse, veil; uniform vec3 look; uniform vec2 torch;
 vec3 room(vec3 r, float rough, float gore) {
   float y = r.y + .07 * noise(r.xz * 1.7 + time * .1);
   float x = r.x + .05 * noise(r.yz * 2.1 - time * .08);
@@ -71,8 +72,12 @@ layout(location = 0) in vec3 dir;
 layout(location = 1) in vec4 seat;   // x, y of the gum line, z, yaw
 layout(location = 2) in vec4 build;  // half width, height, depth, side (1 upper, -1 lower)
 layout(location = 3) in vec4 cap;    // metal, how far it has poured, heat, playhead
-layout(location = 4) in vec4 trait;  // point, seed, roll, metal underneath
+layout(location = 4) in vec4 trait;  // point, seed, roll, which tooth
+layout(location = 5) in vec4 spot;
+layout(location = 6) in vec3 lean;
+uniform vec4 drift;
 out vec3 normal; out vec3 view; out vec3 local; flat out vec4 metal; flat out vec4 kind; flat out vec4 size; out float depth; out vec2 cell;
+out vec3 face; flat out vec2 stray;
 vec3 mould(vec3 d) {
   float k = 5.4;
   vec3 a = pow(abs(d), vec3(k));
@@ -111,12 +116,32 @@ void main() {
   cell = vec2(p.x, (p.y - build.y * .53) * build.w) / tall;
   if (build.w < 0.) cell.y = (p.y - build.y * .50) / tall; else cell.y = -(p.y - build.y * .55) / tall;
   gl_Position = lens(q);
+  face = local; stray = vec2(0);
+  if (drift.x > 0.) {
+    float up = -build.w;
+    stray = vec2(hash(vec2(trait.w, 3.)), hash(vec2(7., trait.w))) * 2. - 1.;
+    float square = mix(13., 48., drift.w);
+    vec3 d = normalize(dir), pane = d / pow(dot(pow(abs(d), vec3(square)), vec3(1.)), 1. / square);
+    pane.y *= up;
+    face = mix(vec3(local.x, (local.y - .5) * 2. * up, local.z), pane, drift.z);
+    vec3 body = vec3(face.xy * spot.zw / frame.xy, face.z * .086), out2 = vec3(n.x, up * n.y, n.z);
+    body.xz = turn(lean.x) * body.xz; out2.xz = turn(lean.x) * out2.xz;
+    body.xy = turn(lean.y) * body.xy; out2.xy = turn(lean.y) * out2.xy;
+    vec2 clip = spot.xy + body.xy * frame.xy;
+    normal = normalize(mix(normal, out2, drift.x));
+    view = normalize(mix(view, vec3(clip * .18, -1.), drift.x));
+    depth = mix(depth, .12 + lean.z, drift.x);
+    cell = mix(cell, vec2(local.x * .53, (local.y - .5) * up * 2.26), drift.x);
+    gl_Position = mix(gl_Position, vec4(clip, -.28 * (lean.z + body.z + .15), 1.), drift.x);
+  }
 }`,
 
   enamel: roomGlsl + `
 in vec3 normal; in vec3 view; in vec3 local; flat in vec4 metal; flat in vec4 kind; flat in vec4 size; in float depth; in vec2 cell;
 out vec4 color;
 uniform float party; uniform sampler2D engraving;
+in vec3 face; flat in vec2 stray;
+uniform vec4 drift, sheet; uniform vec3 loss; uniform vec2 pixels; uniform sampler2D page;
 // Pavé: hexagonal stones, each with its own tilt and a flat table on top.
 vec3 stones(vec2 p, out float edge, out float seed) {
   const vec2 s = vec2(1., 1.7320508);
@@ -199,15 +224,36 @@ void main() {
     m += vec3(.9, .03, .05) * rim * .5;
     c = mix(c, m, covered);
   }
+  float glass = 0., bevel = 0.;
+  if (drift.x > 0.) {
+    vec3 shine = room(r, .005, .5);
+    c = mix(c, shine * .45 + vec3(.025, .001, .004) + ink * vec3(.54, .0, .017), drift.x * (1. - covered));
+    vec2 at = ((gl_FragCoord.xy / pixels * 2. - 1. - sheet.xy) / sheet.zw * vec2(1., -1.)) * .5 + .5;
+    at += (n.xy * .045 - face.xy * .019 + stray * .36) * loss.x;
+    vec3 print = texture(page, 1. - abs(mod(at, 2.) - 1.)).rgb;
+    float g = dot(pow(print, vec3(2.2)), vec3(.24, .67, .09));
+    vec3 ruby = vec3(1.3, .012, .034) * sqrt(g) + smoothstep(.45, .9, g) * vec3(.74, .66, .6);
+    vec3 plain = pow(print, vec3(1. / .88));
+    plain /= 1.16 - .28 * max(plain.r, max(plain.g, plain.b));
+    ruby = mix(ruby, plain, drift.w);
+    bevel = smoothstep(.78 + .17 * drift.w, .996, max(abs(face.x), abs(face.y))) * loss.y;
+    vec3 tone = metal.x < .5 || covered < .5 ? vec3(.30, .08, .10) : metal.x < 1.5 ? vec3(1.) : metal.x < 2.5 ? vec3(.62, .86, 1.3) : metal.x < 3.5 ? vec3(1.2, .03, .06) : vec3(1.5, .82, .20);
+    float glint = pow(max(0., dot(n, normalize(vec3(-.22, .44, 1.)))), 45.);
+    ruby += (mix(.21, .007, drift.w) * shine + glint * (1. - drift.w) * .32) * loss.y;
+    ruby = mix(ruby, shine * tone * 1.3 + vec3(.96, .008, .022) * (.17 + rim), bevel * (1. - .52 * drift.w));
+    glass = smoothstep(.18, .86, drift.z + .62 * drift.y + .32 * stray.y);
+    c = mix(c, ruby, glass);
+  }
   // Molten straight after a blow.
-  c = mix(c, vec3(2.6, .55, .16) * (.35 + .65 * rim + .4 * t), metal.z * metal.z * .75);
+  c = mix(c, vec3(2.6, .55, .16) * (.35 + .65 * rim + .4 * t), metal.z * metal.z * .75 * (1. - .7 * drift.w));
   // The playhead lights the tooth from inside.
-  c += (covered > .5 ? vec3(1., .35, .3) : vec3(.9, .10, .09)) * metal.w * (.12 + .75 * rim + .16 * smoothstep(.3, 1., t) + 1.5 * ink);
+  c += (covered > .5 ? vec3(1., .35, .3) : vec3(.9, .10, .09)) * metal.w * (.12 + .75 * rim + .16 * smoothstep(.3, 1., t) + 1.5 * ink) * (1. - drift.w);
+  c += vec3(1.1, .05, .02) * metal.w * bevel;
   c *= 1. + party * .35;
   // Shade under the lips and towards the back of the arch.
   float ao = smoothstep(-.02, .30, t) * .72 + .28;
   float back = smoothstep(-.95, .05, depth);
-  c *= ao * mix(.10, 1., back);
+  c *= mix(ao * mix(.10, 1., back), 1., glass);
   color = vec4(c, 1);
 }`,
 
@@ -291,7 +337,7 @@ void main() {
   float spill = max(0., dot(n.xy, -normalize(middle + 1e-4))) * exp(-length(middle * vec2(.55, 1.)) * 1.4);
   c += vec3(.8, .012, .025) * spill * spill * glow * .6;
   c *= 1. - inside * .9;
-  color = vec4(c, 1);
+  color = vec4(c * veil, 1);
 }`,
 
   // Gum: a wet ridge that rises between the teeth.
@@ -330,7 +376,7 @@ void main() {
   vec3 r = reflect(v, n);
   float rim = pow(1. - max(0., -dot(n, v)), 3.);
   vec3 c = vec3(.10, .002, .008) * (.5 + .5 * n.y) + room(r, .05, 1.) * (.16 + .6 * rim) * vec3(1., .55, .55);
-  color = vec4(c * mix(1., .08, inside), 1);
+  color = vec4(c * mix(1., .08, inside) * veil, 1);
 }`,
 
   // Tongue, stud, uvula and drips are all one sphere pushed into shape.
@@ -387,14 +433,15 @@ void main() {
   float g = dot(m, vec3(.35, .4, .25));
   vec3 c = mix(m, tint * (.08 + g * 1.2) + vec3(1., .85, .82) * smoothstep(.8, 1.5, g) * .7, gloss);
   c += tint * rim * .4;
-  color = vec4(c * mix(1., .06, inside), 1);
+  color = vec4(c * mix(1., .06, inside) * veil, 1);
 }`,
 
   // The throat: rings of hot metal going down.
   throat: roomGlsl + `
-in vec2 uv; out vec4 color; uniform vec4 frame; uniform vec4 shape; uniform float glow;
+in vec2 uv; out vec4 color; uniform vec4 frame; uniform vec4 shape; uniform float glow, fall;
 void main() {
   vec2 p = (uv * 2. - 1. - frame.zw) / frame.xy;
+  p.y -= fall;
   p -= vec2(look.x * -1.4, (shape.y - shape.z) * .5 + .06);
   p.y *= 1.5;
   float d = length(p);
@@ -405,7 +452,7 @@ void main() {
   vec3 c = vec3(.42, .004, .016) * (.05 + pow(ring, 5.) * .55) * smoothstep(.0, .5, d) * (.35 + glow * 1.5);
   c += vec3(1.2, .10, .05) * pow(ring, 16.) * .16 * smoothstep(.05, .5, d) * glow;
   c *= smoothstep(1.25, .2, d);
-  color = vec4(c, 1);
+  color = vec4(c * veil, 1);
 }`,
 
   // Hammer sparks. Every spark flies from its number alone, so nothing is stored.
@@ -435,16 +482,17 @@ void main() {
 
   // Last pass: tone, lens and grain.
   print: noiseGlsl + `
-in vec2 uv; out vec4 color; uniform sampler2D scene, haze; uniform float time, jolt;
+in vec2 uv; out vec4 color; uniform sampler2D scene, haze; uniform float time, jolt, whole;
 void main() {
+  float worn = 1. - whole;
   vec2 d = uv - .5;
-  vec2 off = d * (dot(d, d) * .008 + jolt * .012);
+  vec2 off = d * (dot(d, d) * .008 * worn + jolt * .012);
   vec3 c = vec3(texture(scene, uv + off).r, texture(scene, uv).g, texture(scene, uv - off).b);
-  c += texture(haze, uv).rgb * .55;
+  c += texture(haze, uv).rgb * .55 * worn;
   c = c / (1. + max(c.r, max(c.g, c.b)) * .28) * 1.16;
   c = pow(max(c, 0.), vec3(.88));
-  c *= 1. - dot(d, d) * .62;
-  c += (hash(gl_FragCoord.xy + fract(time) * 61.) - .5) * (.018 + .045 * dot(c, vec3(.33)));
+  c *= 1. - dot(d, d) * .62 * worn;
+  c += (hash(gl_FragCoord.xy + fract(time) * 61.) - .5) * (.018 + .045 * dot(c, vec3(.33))) * worn;
   color = vec4(c, 1);
 }`,
   lift: `

@@ -39,6 +39,25 @@ test("every pattern and engraving fills one mouth", () => {
   assert.deepEqual([...engravings].map(line => line.length), [16, 16]);
 });
 
+test("the loose teeth only make a whole page at the very bottom", () => {
+  const { floors, unravel, adrift } = runInNewContext(source("drift") + "\n({floors, unravel, adrift})");
+  const top = unravel(0), bottom = unravel(floors);
+  assert.deepEqual([top.loose, top.veil, top.scramble], [0, 1, 0]);
+  assert.deepEqual([bottom.glass, bottom.scramble, bottom.latch], [1, 0, 1]);
+  assert.ok(unravel(floors - .02).scramble > .1, "the page is readable before the bottom");
+  for (const across of [8, 4]) {
+    const sheet = { x: .1, y: -.05, w: .8, h: .6, across };
+    const room = { frame: [.9, 1.4], narrow: .5, sway: .2, kick: 0, light: 1, sheet };
+    const tiles = Array.from({ length: 32 }, (_, i) => adrift(i, bottom, room));
+    for (const [at, half, centre, span, count] of [["x", "w", .1, .8, across], ["y", "h", -.05, .6, 32 / across]]) {
+      const starts = [...new Set(tiles.map(tile => (tile[at] - tile[half]).toFixed(6)))].map(Number).sort((a, b) => a - b);
+      assert.equal(starts.length, count);
+      starts.forEach((start, i) => assert.ok(Math.abs(start - (centre - span + 2 * span / count * i)) < 1e-5, `a gap at ${at} ${i}`));
+      assert.ok(tiles.every(tile => Math.abs(tile[half] - span / count) < 1e-9 && !tile.roll && !tile.yaw));
+    }
+  }
+});
+
 test("the metal side waits hidden with a control for every tooth", () => {
   const side = render().split('<section id="chrome"')[1].split("</section>")[0];
   assert.match(side, /^[^>]* hidden>/);

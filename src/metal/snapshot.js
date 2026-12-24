@@ -20,6 +20,7 @@ async function photographPage(scene) {
   picture.setAttribute("style", `position:fixed;inset:0;width:${width}px;height:${height}px`);
   page.querySelector("canvas")?.replaceWith(picture);
   for (const extra of page.querySelectorAll("script, dialog, .pointer, .trail, .mallet, .shield, #metal, #chrome")) extra.remove();
+  page.classList.remove("broken");
   page.style.marginTop = -window.scrollY + "px";
   page.style.position = "relative";
   const styles = [...document.head.querySelectorAll("style")].map(style => style.textContent).join("\n");

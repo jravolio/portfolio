@@ -152,7 +152,8 @@ function metalSide() {
       <p>${hint}</p>
       <p>${Object.entries(legend).map(([metal, sound]) => `<span><b class="${metal}">${metal[0].toUpperCase() + metal.slice(1)}</b> ${sound}.</span>`).join(" ")}</p>
     </div>
-    <div class="tools"><button type="button">${fresh}</button> <button type="button">${bare}</button> <button type="button" class="repair">${repair}</button></div>
+    <div class="tools"><button type="button">${fresh}</button> <button type="button">${bare}</button></div>
+    <button type="button" class="repair">${repair}</button>
   </section>`;
 }
 
@@ -180,7 +181,7 @@ export function render() {
     "art/hopper.js", "art/stars.js", "art/cursor.js", "sounds.js", "previews.js", "chat.js", "lately.js",
     "homepage.js", "night.js",
     "metal/fracture.js", "metal/snapshot.js", "metal/shaders.js", "metal/mouth-shaders.js", "metal/gl.js", "metal/lettering.js",
-    "metal/mouth.js", "metal/beat.js", "metal/grill.js", "metal/world.js", "metal/smash.js"]
+    "metal/drift.js", "metal/mouth.js", "metal/beat.js", "metal/grill.js", "metal/world.js", "metal/smash.js"]
     .map(source).join("\n");
   return `<!doctype html>
 <html lang="en">

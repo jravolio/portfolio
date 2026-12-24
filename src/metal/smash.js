@@ -1,4 +1,4 @@
-/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite */
+/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite, unravel, floors, ease */
 /** @param {ReturnType<typeof setupSounds>} sound */
 function setupMetal(sound) {
   const hammer = /** @type {HTMLButtonElement} */ (document.querySelector("#hammer"));
@@ -31,12 +31,13 @@ function setupMetal(sound) {
   /** @type {{points: [number, number][], loose: boolean, start: number}[]} */
   let shards = [];
   let mode = "whole", hits = 0, scroll = 0, blast = 0, busy = false;
-  let request = 0, last = 0, rewind = 0, silence = 0, wide = 0;
+  let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
+  let landed = false;
 
   function prepare() {
     if (world) return true;
     side.before(canvas);
-    wide = document.documentElement.clientWidth;
+    [wide, tall] = [canvas.clientWidth, canvas.clientHeight];
     try { world = makeWorld(canvas); } catch (error) { window.console.error(error); }
     if (world) {
       grill = makeGrill(side, world, {
@@ -54,9 +55,30 @@ function setupMetal(sound) {
 
   /** A classic scrollbar leaves with the page and comes back with it. */
   function measure() {
-    if (wide === document.documentElement.clientWidth) return;
-    wide = document.documentElement.clientWidth;
+    if (wide === canvas.clientWidth && tall === canvas.clientHeight) return false;
+    [wide, tall] = [canvas.clientWidth, canvas.clientHeight];
     world?.resize();
+    return true;
+  }
+
+  /** @param {number} dt */
+  function descend(dt) {
+    if (!world) return;
+    const { state } = world;
+    const way = document.documentElement.scrollHeight - window.innerHeight;
+    const goal = way - window.scrollY < 2 ? floors : floors * Math.max(0, window.scrollY / way);
+    const gap = goal - state.depth;
+    if (reduced.matches) state.depth = Math.round(goal);
+    else state.depth = Math.abs(gap) < 4e-4 ? goal : state.depth + gap * (1 - Math.exp(-dt * 11));
+    if (gap) booth?.muffle(1 - .6 * unravel(state.depth).scramble);
+    if (landed === (state.depth === floors)) return;
+    landed = !landed;
+    if (!landed) return;
+    status.value = "The teeth line up into the page you broke.";
+    if (reduced.matches) return;
+    state.jolt = 1;
+    for (const tooth of world.teeth) tooth.light = 1;
+    if (!sound.muted()) booth?.clank(24, 3);
   }
 
   function loop(now) {
@@ -69,15 +91,23 @@ function setupMetal(sound) {
     if (!world) return;
     const { state } = world;
     if (mode === "broken") {
+      descend(dt);
+      world.sink();
       // Muted, the teeth keep time on their own.
       silence += dt;
       grill?.advance(dt, booth?.position() ?? silence / sixteenth);
     }
     if (mode === "mending") {
       rewind = Math.min(1, rewind + dt / 1.05);
-      state.clock = blast + 2.3 * (1 - rewind) ** 2;
-      state.strain = 1 - rewind ** 6;
-      if (rewind === 1) return settle();
+      if (landed) {
+        state.focus = ease(0, .9, rewind);
+        world.sink();
+        if (rewind === 1) fade();
+      } else {
+        state.clock = blast + 2.3 * (1 - rewind) ** 2;
+        state.strain = 1 - rewind ** 6;
+        if (rewind === 1) return settle();
+      }
     } else state.clock += dt;
     if (mode === "broken" && state.clock > blast + 3.4 && shards.length) world.fit([], [0, 0]);
     world.advance(dt);
@@ -99,6 +129,23 @@ function setupMetal(sound) {
     photo = photographPage(scene);
     photo.catch(() => { /* The first hit reports a missing picture. */ });
   }
+
+  function develop() {
+    if (mode !== "broken" || !document.body.classList.contains("ready")) return;
+    const at = window.scrollY;
+    for (const part of page) part.hidden = false;
+    window.scrollTo(0, scroll);
+    scene.dispatchEvent(new window.Event("redraw"));
+    shoot();
+    for (const part of page) part.hidden = true;
+    window.scrollTo(0, at);
+    photo?.then(picture => {
+      if (mode !== "broken") return;
+      world?.glaze(picture);
+      if (reduced.matches) tick(0);
+    }, () => {});
+  }
+  scene.addEventListener("ready", develop);
 
   async function listen() {
     const desk = await sound.open();
@@ -130,9 +177,12 @@ function setupMetal(sound) {
     document.documentElement.classList.remove("cracked");
     shield.remove();
     cancelAnimationFrame(request);
+    photo = undefined;
+    landed = false;
     if (world) {
       world.fit([], [0, 0]);
-      world.state.full = false;
+      Object.assign(world.state, { full: false, depth: 0, focus: 0 });
+      world.sink();
       world.paint();
     }
   }
@@ -234,7 +284,10 @@ function setupMetal(sound) {
     side.querySelector("h1")?.focus({ preventScroll: true });
     status.value = "The page shattered. You are on the metal side.";
     if (!sound.muted()) drop(1.05);
-    if (still) canvas.animate({ opacity: [0, 1] }, 200);
+    if (still) {
+      canvas.animate({ opacity: [0, 1] }, 200);
+      develop();
+    }
     run();
   }
 
@@ -248,15 +301,17 @@ function setupMetal(sound) {
     window.scrollTo(0, scroll);
     measure();
     hammer.setAttribute("aria-label", "Hammer");
-    if (reduced.matches || !shards.length) {
-      canvas.animate({ opacity: [1, 0] }, { duration: 200 }).onfinish = settle;
-      return;
-    }
+    if (reduced.matches || !landed && !shards.length) return fade();
     mode = "mending";
     rewind = 0;
+    if (landed) return run();
     for (const shard of shards) if (shard.start < blast) shard.start = blast + Math.random() * .2;
     world.fit(shards, [window.innerWidth / 2, window.innerHeight / 2]);
     run();
+  }
+  function fade() {
+    mode = "fading";
+    canvas.animate({ opacity: [1, 0] }, { duration: 200 }).onfinish = settle;
   }
   function settle() {
     if (!world) return;
@@ -310,6 +365,7 @@ function setupMetal(sound) {
   });
   let settleScroll = 0;
   window.addEventListener("scroll", () => {
+    if (mode === "broken" && reduced.matches) tick(0);
     if (mode === "armed" && !hits) {
       photo = undefined;
       window.clearTimeout(settleScroll);
@@ -322,17 +378,17 @@ function setupMetal(sound) {
     window.clearTimeout(refit);
     refit = window.setTimeout(() => {
       if (!world) return;
-      wide = document.documentElement.clientWidth;
-      world.resize();
+      const moved = measure();
       // A phone's address bar resizes the window while its visitor picks a spot.
       if (mode === "armed" && !hits) {
         if (!reduced.matches) shoot();
         return;
       }
+      if (!moved) return;
       if (mode === "armed") disarm();
       shards = [];
       world.fit([], [0, 0]);
-      if (mode === "broken") { grill?.place(); run(); }
+      if (mode === "broken") { develop(); run(); }
     }, 120);
   });
   document.addEventListener("visibilitychange", () => {

@@ -82,7 +82,7 @@ function run(view, heading, studio, parade, wordmark, skull) {
 
   const clearings = document.querySelectorAll(".intro, .studio, .planets, #experience, #lately, .parade, .works, .badges, .webring");
   // The metal side covers the page, so the desk rests until it returns.
-  const away = () => document.body.classList.contains("broken");
+  const away = () => surface.hidden;
   function layout() {
     if (away()) return;
     const bounds = surface.getBoundingClientRect();
@@ -155,6 +155,8 @@ function run(view, heading, studio, parade, wordmark, skull) {
 
   layout();
   document.body.classList.add("ready");
+  surface.addEventListener("redraw", layout);
+  surface.dispatchEvent(new window.Event("ready"));
   const observer = new ResizeObserver(layout);
   observer.observe(surface);
   observer.observe(document.body);

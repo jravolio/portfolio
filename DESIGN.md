@@ -46,6 +46,11 @@ Use Archivo Italic at 17px, 14px on short windows. The words sit in the lower co
 under the chin on portrait phones, and never over the teeth. The jaw opens on the 808 and
 settles while a pointer or the keyboard is on the teeth, so they hold still to be hit.
 
+Below the mouth there is only black and the 32 teeth. They become red glass, and just the
+edge of each piece keeps the colour of its metal, so the beat can still be read. The broken
+page is legible at the very bottom and scrambled everywhere above it. The words stay on the
+first screen, and only the repair button comes along.
+
 <details>
 <summary>Archived Nocturne design for the retired valley</summary>
 

@@ -682,6 +682,17 @@ def check_sounds(browser):
     page.close()
 
 
+def resting(tooth):
+    last = None
+    for _ in range(40):
+        box = tooth.bounding_box()
+        if last and abs(last["x"] - box["x"]) + abs(last["y"] - box["y"]) < 3:
+            return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        last = box
+        tooth.page.wait_for_timeout(400)
+    raise AssertionError("the tooth never came to rest")
+
+
 def check_metal(browser):
     # A small window keeps the shaders quick without a graphics card.
     page = browser.new_page(viewport={"width": 600, "height": 400})
@@ -734,9 +745,23 @@ def check_metal(browser):
     }""")
     page.wait_for_timeout(500)
     assert teeth.evaluate_all("all => all.filter(b => b.getAttribute('aria-label').endsWith('bare')).length") == 17
+    jaw.evaluate("el => el.blur()")
+    drop = "depth => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * depth / 4)"
+    page.evaluate(drop, 1)
+    page.wait_for_function("document.querySelector('.jaw').hidden")
+    before = teeth.nth(7).get_attribute("aria-label")
+    page.mouse.click(*resting(teeth.nth(7)))
+    page.wait_for_function("text => document.querySelectorAll('.grill button')[7].getAttribute('aria-label') !== text", arg=before)
+    page.evaluate(drop, 4)
+    page.wait_for_function("document.querySelector('#damage').value === 'The teeth line up into the page you broke.'")
+    page.wait_for_function("""() => {
+      const boxes = [...document.querySelectorAll('.grill button')].map(el => el.getBoundingClientRect());
+      return new Set(boxes.map(box => Math.round(box.x))).size === 8 && new Set(boxes.map(box => Math.round(box.y))).size === 4;
+    }""")
     side.locator(".repair").click()
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     assert page.locator("main").is_visible() and side.is_hidden() and "#" not in page.url
+    assert page.evaluate("scrollY") == 0
     page.go_forward()
     page.wait_for_selector("body.broken", state="attached")
     page.go_back()
@@ -760,11 +785,36 @@ def check_metal(browser):
       const box = el.getBoundingClientRect();
       return box.left > -8 && box.right < innerWidth + 8 && box.width > 15 && box.height > 44;
     })""")
+    page.evaluate(drop, 3.9)
+    page.wait_for_function("document.querySelector('#damage').value === 'The teeth line up into the page you broke.'")
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
     side.locator(".repair").click()
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     assert page.locator("main").is_visible()
     assert not errors, errors
     page.close()
+
+    context = browser.new_context(viewport={"width": 390, "height": 600}, has_touch=True, is_mobile=True)
+    page = context.new_page()
+    page.set_default_timeout(20000)
+    page.goto(SITE + "#chrome")
+    page.wait_for_selector("body.broken.ready", state="attached")
+    tooth = page.locator(".grill button").nth(8)
+    page.wait_for_function("document.querySelectorAll('.grill button')[8].getAttribute('aria-label') === 'Step 9, top, chrome hat'")
+    x, y = resting(tooth)
+    touch = context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for step in range(1, 10):
+        touch.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y - step * 20}]})
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_function("scrollY > 60")
+    page.wait_for_timeout(300)
+    assert tooth.get_attribute("aria-label") == "Step 9, top, chrome hat"
+    page.evaluate("scrollTo(0, 0)")
+    page.wait_for_function("!document.querySelector('.jaw').hidden")
+    page.touchscreen.tap(*resting(tooth))
+    page.wait_for_function("document.querySelectorAll('.grill button')[8].getAttribute('aria-label') === 'Step 9, top, ice roll'")
+    context.close()
 
 
 def verify(browser):

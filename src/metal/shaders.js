@@ -106,12 +106,12 @@ void main() {
 
   glass: noiseGlsl + `
 in vec2 rest; in vec3 normal; in float inset, flight, chance; out vec4 color;
-uniform sampler2D photo, world; uniform vec2 view, pixels; uniform float pulse, strain;
+uniform sampler2D photo, world; uniform vec2 paper, pixels; uniform float pulse, strain;
 void main() {
   vec3 n = normalize(normal);
   vec2 here = gl_FragCoord.xy / pixels;
   float go = smoothstep(0., .12, flight);
-  vec3 page = texture(photo, rest / view).rgb;
+  vec3 page = texture(photo, rest / paper).rgb;
   vec3 behind = texture(world, clamp(here + n.xy * .12, 0., 1.)).rgb;
   float side = 1. - smoothstep(.2, .5, abs(n.z));
   float lit = pow(max(0., dot(n, normalize(vec3(.35, -.55, .75)))), 24.) * go;
