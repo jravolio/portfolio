@@ -832,9 +832,11 @@ def check_metal(browser):
     box = teeth.nth(7).bounding_box()
     face = {"x": box["x"] + box["width"] * .3, "y": box["y"] + box["height"] * .3, "width": box["width"] * .4, "height": box["height"] * .4}
     looks = []
+    # The mouse lights the metal, and a still page takes its place only when it redraws.
+    page.mouse.move(300, 20)
+    page.evaluate("dispatchEvent(new Event('scroll'))")
     for metal in ["bare", "chrome hat", "ice roll", "gold clap", "blood 808", "bare"]:
         page.wait_for_function(label, arg=f"Step 8, top, {metal}")
-        page.mouse.move(300, 20)
         page.wait_for_timeout(100)
         looks.append(page.screenshot(clip=face))
         teeth.nth(7).evaluate("el => el.click()")
