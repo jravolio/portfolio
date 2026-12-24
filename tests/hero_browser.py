@@ -630,7 +630,7 @@ def check_sounds(browser):
         constructor(...args) { super(...args); window.hush = this; }
       };
       window.AudioContext = class extends AudioContext {
-        constructor() { super(); window.mixer = this; window.warm = hush.muted && hush.readyState === 4; }
+        constructor() { super(); window.mixer = this; window.warm = window.hush?.muted && hush.readyState === 4; }
         createBufferSource() {
           const node = super.createBufferSource();
           const start = node.start.bind(node);
@@ -689,6 +689,12 @@ def check_sounds(browser):
     page.evaluate("void (HTMLMediaElement.prototype.play = () => new Promise(() => {}))")
     chat.tap()
     page.wait_for_function("window.mixer?.state === 'running' && clicks.length === 1")
+    # Browsers that don't stop the page for the speakers have no use for one.
+    page.reload()
+    page.evaluate("delete window.AudioSinkInfo")
+    chat.tap()
+    page.wait_for_function("window.mixer?.state === 'running' && clicks.length === 1")
+    assert not page.evaluate("window.hush")
     page.close()
 
 
@@ -1020,6 +1026,14 @@ def check_waiting(browser):
       WebGL2RenderingContext.prototype.getProgramParameter = function (program, name) {
         return name === 0x91B1 ? !!window.compiled || !!window.glassy && linked.indexOf(program) < 2 : getProgramParameter.call(this, program, name);
       };
+      window.built = new Set();
+      for (const name of ["drawArrays", "drawArraysInstanced", "drawElements", "drawElementsInstanced"]) {
+        const draw = WebGL2RenderingContext.prototype[name];
+        WebGL2RenderingContext.prototype[name] = function (...args) {
+          built.add(this.getParameter(this.CURRENT_PROGRAM));
+          draw.apply(this, args);
+        };
+      }
       window.hold = () => { document.head.append = script => {
         window.late = () => { delete document.head.append; document.head.append(script); };
       }; };
@@ -1145,6 +1159,23 @@ def check_waiting(browser):
     page.evaluate("window.compiled = true")
     page.wait_for_selector("body.broken", state="attached")
     page.wait_for_function("document.querySelectorAll('.grill button')[8].getAttribute('aria-label') === 'Step 9, top, chrome hat'")
+
+    # No other shader is built between a hit and its crack, because that would hold the crack back.
+    page.go_back()
+    page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
+    page.reload()
+    page.wait_for_selector("body.ready", state="attached")
+    page.evaluate("window.glassy = true")
+    press()
+    shield.wait_for()
+    page.wait_for_function("built.size === 2")
+    assert page.evaluate("""async () => {
+      addEventListener("click", () => { window.compiled = true; }, { once: true });
+      document.elementFromPoint(290, 200).dispatchEvent(new PointerEvent("click", { bubbles: true, clientX: 290, clientY: 200 }));
+      while (!document.querySelector("#damage").value.startsWith("Cracked")) await new Promise(done => setTimeout(done));
+      return built.size;
+    }""") == 2
+    page.wait_for_function("built.size > 15")
     assert not errors, errors
     page.close()
 

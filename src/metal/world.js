@@ -173,10 +173,12 @@ function makeWorld(canvas) {
     mesh([], [0, 0]);
     await idle();
   }
-  async function rehearse() {
+  /** @param {() => Promise<void>} rest */
+  async function rehearse(rest) {
     await link();
     const scenes = [0, 0, 1.6, 2.7, 3.5, 4.6, 5.4, 6, 6.8];
     for (let i = 0; i < scenes.length;) {
+      await rest();
       const { depth, full } = state, shown = vertices;
       Object.assign(state, { depth: scenes[i], full: i > 0 });
       blows = [{ x: 0, y: 0, seed: 0, age: 0 }];

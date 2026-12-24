@@ -35,7 +35,7 @@ function setupSounds(recording) {
     window.setTimeout(resolve, 600);
   });
   const wake = async () => {
-    if (!audio && "chrome" in window) await warm();
+    if (!audio && "AudioSinkInfo" in window) await warm();
     const context = audio ??= new window.AudioContext({ latencyHint: "interactive" });
     if (context.state !== "running") await context.resume();
     return context;

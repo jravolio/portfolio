@@ -1,4 +1,4 @@
-/* global makeWorld, makeBooth, makeGrill, sixteenth, makeCamera, readBeats, setBeats, sharpness, breakGlass, shardCentre, unravel, floors, plunge, landing, snap, joined, ease, lerp */
+/* global pause, makeWorld, makeBooth, makeGrill, sixteenth, makeCamera, readBeats, setBeats, sharpness, breakGlass, shardCentre, unravel, floors, plunge, landing, snap, joined, ease, lerp */
 const chapters = [
   "The teeth sit in the mouth.",
   "The teeth come loose.",
@@ -54,7 +54,9 @@ function setupMetal(sound, drawHammer, song, type) {
   let sharp;
   /** @type {Promise<void>} */
   let ready;
-  let rehearsed = false;
+  let rehearsed = false, quiet = 0;
+  /** A shader in the making holds the screen, so none is built while a hit lands. */
+  const rest = async () => { while (window.performance.now() < quiet) await pause(); };
 
   function close() {
     if (mode === "broken") mend();
@@ -77,7 +79,7 @@ function setupMetal(sound, drawHammer, song, type) {
         say: text => { status.value = text; }, redraw: () => { if (reduced.matches) tick(0); },
       });
       sharp = world.sharpen();
-      ready = sharp.then(() => Promise.all([world?.rehearse(), document.fonts.load("italic 700 20px 'Archivo Poster'")])).then(() => {
+      ready = sharp.then(() => Promise.all([world?.rehearse(rest), document.fonts.load("italic 700 20px 'Archivo Poster'")])).then(() => {
         world?.engrave();
         if (!hits) world?.paint();
         canvas.style.visibility = "";
@@ -302,6 +304,7 @@ function setupMetal(sound, drawHammer, song, type) {
     if (mode !== "armed" || busy || !world) return;
     const mine = turn;
     busy = true;
+    quiet = window.performance.now() + 1000;
     document.documentElement.classList.add("cracked");
     measure();
     if (!reduced.matches) {
@@ -310,7 +313,10 @@ function setupMetal(sound, drawHammer, song, type) {
       try { await Promise.all([hits ? null : shoot(), impact]); } catch (error) { window.console.error(error); }
     }
     await sharp.catch(() => {});
-    if (reduced.matches || !print || hits === 2) await ready;
+    if (reduced.matches || !print || hits === 2) {
+      quiet = 0;
+      await ready;
+    }
     if (mine !== turn || mode !== "armed") return;
     busy = false;
     if (reduced.matches || !print) return open(true);
@@ -321,6 +327,7 @@ function setupMetal(sound, drawHammer, song, type) {
       shards = [{ points: [[0, 0], [wide, 0], [wide, h], [0, h]], loose: false, start: 1e6 }];
     }
     hits++;
+    quiet = Math.min(quiet, window.performance.now() + 60);
     const size = Math.max(.6, Math.min(1.35, Math.min(window.innerWidth, window.innerHeight) / 760));
     const all = Math.hypot(window.innerWidth, window.innerHeight);
     const force = [
