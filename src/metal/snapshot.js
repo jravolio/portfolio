@@ -1,7 +1,7 @@
-/** @param {string} css @param {(unit: string) => number} pixels @param {(query: string) => boolean} matches */
+/** @param {string} css @param {(length: string) => string} pixels @param {(query: string) => boolean} matches */
 function pinStyles(css, pixels, matches) {
   return css
-    .replace(/([\s(,:+*/-])(\d*\.?\d+)([sdl]?v[wh])(?=[\s),;}])/g, (_, lead, count, unit) => `${lead}${count * pixels(unit)}px`)
+    .replace(/([\s(,:+*/-])(\d*\.?\d+)([sdl]?v[wh])(?=[\s),;}])/g, (_, lead, count, unit) => `${lead}${pixels(count + unit)}`)
     .replace(/@media([^{]+)\{/g, (_, query) => `@media ${matches(query) ? "all" : "not all"}{`);
 }
 
@@ -10,14 +10,14 @@ const sharpness = () => Math.min(3, window.devicePixelRatio);
 /** @param {string} text */
 const pack = text => text.replace(/[%#\n\r\t]/g, c => "%" + c.charCodeAt(0).toString(16).padStart(2, "0"));
 
-/** @param {string} unit */
-function measureUnit(unit) {
+/** @param {string} length */
+function measureLength(length) {
   const probe = document.createElement("div");
-  probe.style.cssText = `position:fixed;visibility:hidden;width:100${unit}`;
+  probe.style.textIndent = length;
   document.body.append(probe);
-  const { width } = probe.getBoundingClientRect();
+  const { textIndent } = window.getComputedStyle(probe);
   probe.remove();
-  return width / 100;
+  return textIndent;
 }
 
 /** @param {string} markup */
@@ -51,9 +51,40 @@ function setBeats(beats) {
   }
 }
 
+/** @param {Element} part @param {HTMLElement} copy */
+function keepLines(part, copy) {
+  const letter = document.createRange(), texts = document.createTreeWalker(part, 4), twins = document.createTreeWalker(copy, 4);
+  let bottom = Infinity;
+  while (texts.nextNode() && twins.nextNode()) {
+    const text = /** @type {Text} */ (texts.currentNode), twin = /** @type {Text} */ (twins.currentNode);
+    twin.data = text.data.replace(/\s+|\S+/g, (word, at) => {
+      if (!word.trim()) return " ";
+      letter.setStart(text, at);
+      letter.setEnd(text, at + 1);
+      const box = letter.getBoundingClientRect(), fresh = box.top > bottom - box.height / 2;
+      if (!box.height) return word;
+      bottom = box.bottom;
+      return fresh ? "\n" + word : word;
+    });
+  }
+  copy.style.cssText += "white-space:pre-line;text-wrap:nowrap";
+}
+
+/** @param {Element} part @param {HTMLElement} copy */
+function keepText(part, copy) {
+  const { lineHeight, textWrapStyle } = window.getComputedStyle(part), parent = /** @type {Element} */ (part.parentElement);
+  const speaks = [...part.childNodes].some(node => node.nodeType === 3 && node.nodeValue?.trim());
+  if (parseFloat(lineHeight) && speaks) copy.style.lineHeight = Math.floor(parseFloat(lineHeight) * 64) / 64 + "px";
+  if (/pretty|balance/.test(textWrapStyle) && !/pretty|balance/.test(window.getComputedStyle(parent).textWrapStyle)) keepLines(part, copy);
+}
+
 /** @param {HTMLCanvasElement} scene */
 function makeCamera(scene) {
-  const upright = drawsShadows();
+  let zoomed = false;
+  const upright = drawsShadows().then(direct => {
+    zoomed = !direct;
+    return direct;
+  });
   const tile = parseFloat(window.getComputedStyle(document.body).backgroundSize);
   /** @type {{key: string, styles: string, back: Promise<HTMLCanvasElement>} | undefined} */
   let film;
@@ -61,13 +92,15 @@ function makeCamera(scene) {
   /** @param {{width: number, height: number, scale: number}} size @param {string} styles @param {string} markup */
   async function print({ width, height, scale }, styles, markup) {
     const wide = Math.round(width * scale), tall = Math.round(height * scale);
-    const image = await drawing(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="${width}" height="${height}">` +
-      `<div xmlns="http://www.w3.org/1999/xhtml" style="height:${height}px;overflow:hidden"><style>${styles}</style>${markup}</div></foreignObject></svg>`);
+    const direct = await upright, box = direct ? `width="${width}" height="${height}"` : `width="${wide}" height="${tall}"`;
+    const zoom = direct ? "" : `zoom:${scale};width:${width}px;`;
+    const rules = direct ? styles : styles.replace(/([\d.]+)cqw(?=[\s),;}%])/g, (_, count) => `${count / scale}cqw`);
+    const image = await drawing(`<svg xmlns="http://www.w3.org/2000/svg" ${box}><foreignObject ${box}>` +
+      `<div xmlns="http://www.w3.org/1999/xhtml" style="${zoom}height:${height}px;overflow:hidden"><style>${rules}</style>${markup}</div></foreignObject></svg>`);
     const paper = document.createElement("canvas");
     paper.width = wide;
     paper.height = tall;
     const ink = /** @type {CanvasRenderingContext2D} */ (paper.getContext("2d"));
-    const direct = await upright;
     for (let i = 0; i < 2; i++) {
       ink.clearRect(0, 0, wide, tall);
       ink.drawImage(direct ? image : await window.createImageBitmap(image, { resizeWidth: wide, resizeHeight: tall }).catch(() => image), 0, 0, wide, tall);
@@ -82,7 +115,7 @@ function makeCamera(scene) {
     const key = Object.values(size).join() + document.body.dataset.paper;
     if (film?.key !== key) {
       const styles = pack(pinStyles([...document.head.querySelectorAll("style")].map(style => style.textContent).join("\n"),
-        measureUnit, query => window.matchMedia(query).matches).replace(/[<&]/g, c => c === "<" ? "&lt;" : "&amp;"));
+        measureLength, query => window.matchMedia(query).matches).replace(/[<&]/g, c => c === "<" ? "&lt;" : "&amp;"));
       const body = /** @type {HTMLElement} */ (document.body.cloneNode());
       body.classList.remove("broken");
       body.style.height = height + tile + "px";
@@ -97,8 +130,12 @@ function makeCamera(scene) {
     const page = /** @type {HTMLElement} */ (document.body.cloneNode(true));
     const live = [...document.body.querySelectorAll("*")], copies = page.querySelectorAll("*");
     live.forEach((part, i) => {
-      if (!(part instanceof window.HTMLImageElement)) return;
-      const box = part.getBoundingClientRect(), copy = /** @type {HTMLImageElement} */ (copies[i]);
+      const image = part instanceof window.HTMLImageElement;
+      if (!image && !zoomed) return;
+      const box = part.getBoundingClientRect();
+      if (zoomed && box.width && box.bottom > 0 && box.top < height) keepText(part, /** @type {HTMLElement} */ (copies[i]));
+      if (!image) return;
+      const copy = /** @type {HTMLImageElement} */ (copies[i]);
       copy.decoding = "sync";
       if (!box.width || box.bottom < 0 || box.top > height || !part.src.startsWith("data:")) copy.removeAttribute("src");
     });

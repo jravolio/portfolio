@@ -32,7 +32,7 @@ test("three blows break the whole pane into convex pieces without losing any gla
 
 test("the picture of the page keeps the window's sizes and queries", () => {
   const { pinStyles } = runInNewContext(source("snapshot") + "\n({pinStyles})");
-  const pin = css => pinStyles(css, unit => ({ vw: 4, vh: 9, lvh: 10 })[unit], query => query.includes("width <= 800px"));
+  const pin = css => pinStyles(css, length => parseFloat(length) * ({ vw: 4, vh: 9, lvh: 10 })[length.replace(/^[\d.]+/, "")] + "px", query => query.includes("width <= 800px"));
   assert.equal(pin("a{width:calc(100vw - 20px);margin:0 -5vw 2.5vw}"), "a{width:calc(400px - 20px);margin:0 -20px 10px}");
   assert.equal(pin("a{height:min(50vh,.5lvh)}"), "a{height:min(450px,5px)}");
   assert.equal(pin("@media (width <= 800px) {a{top:0}}@media (hover: hover){a{top:1px}}"), "@media all{a{top:0}}@media not all{a{top:1px}}");

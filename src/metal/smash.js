@@ -190,6 +190,7 @@ function setupMetal(sound, drawHammer, song, type) {
     if (document.body.classList.contains("held")) return;
     beats = readBeats();
     document.body.classList.add("held");
+    setBeats(beats);
   }
   async function shoot() {
     hold();
