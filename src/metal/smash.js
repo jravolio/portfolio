@@ -89,7 +89,10 @@ function setupMetal(sound, track) {
     if (gap) booth?.follow(unravel(state.depth));
     const here = Math.min(joined, Math.round(state.depth));
     if (here !== chapter && (landed || here < joined)) status.value = chapters[chapter = here];
-    if (state.depth === floors) return leave();
+    if (state.depth === floors) {
+      leaving = true;
+      return goBack();
+    }
     if (reduced.matches) return;
 
     const { pose } = world, turn = (state.depth - was) * -5.5, back = pose.scratch * (1 - Math.exp(-dt * 5));
@@ -300,6 +303,7 @@ function setupMetal(sound, track) {
     blast = state.clock;
     // The browser saves the old scroll position with the entry it leaves.
     if (window.location.hash !== "#chrome") window.history.pushState({ metal: true }, "", "#chrome");
+    window.history.scrollRestoration = "manual";
     shield.remove();
     hammer.setAttribute("aria-pressed", "false");
     hammer.setAttribute("aria-label", "Put the site back together");
@@ -347,28 +351,24 @@ function setupMetal(sound, track) {
   }
   function fade() {
     mode = "fading";
+    if (grown === 1) Object.assign(canvas.style, { position: "absolute", top: `${window.scrollY}px`, bottom: "auto" });
     canvas.animate({ opacity: [1, 0] }, { duration: 200 }).onfinish = settle;
   }
   function settle() {
     if (!world) return;
     const strolled = leaving;
+    canvas.removeAttribute("style");
     disarm();
     status.value = "The site is back together.";
     if (!strolled) hammer.focus({ preventScroll: true });
-    if (window.location.hash !== "#chrome") return;
-    window.scrollTo(0, scroll);
-    visit();
+    if (window.location.hash === "#chrome") visit();
   }
 
   function goBack() {
     if (window.history.state?.metal) return window.history.back();
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.scrollRestoration = "auto";
     mend();
-  }
-  function leave() {
-    leaving = true;
-    window.scrollTo(0, 0);
-    goBack();
   }
 
   hammer.onclick = () => {

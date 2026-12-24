@@ -736,8 +736,8 @@ def check_metal(browser):
     assert not page.locator(".shield").count() and side.is_hidden()
     assert page.evaluate("document.activeElement.id") == "hammer"
     hammer.click()
-    # The way back has to find the spot where the page broke, without the browser's help.
-    page.evaluate("history.scrollRestoration = 'manual'; scrollTo(0, 260)")
+    # The way back has to find the spot where the page broke.
+    page.evaluate("scrollTo(0, 260)")
     # A phone's address bar resizes the window, and the hammer stays in hand.
     page.set_viewport_size({"width": 600, "height": 440})
     page.wait_for_function("document.querySelector('#metal').height === 440")
@@ -824,10 +824,11 @@ def check_metal(browser):
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     assert page.locator("main").is_visible() and side.is_hidden() and "#" not in page.url
     assert page.evaluate("scrollY") == 260
+    # From here on the browser no longer helps to find it.
+    page.evaluate("history.scrollRestoration = 'manual'")
     page.go_forward()
     page.wait_for_selector("body.broken", state="attached")
-    # Forward again before the page has finished mending, when the browser has already scrolled for the metal side.
-    page.evaluate("history.scrollRestoration = 'auto'")
+    # Forward again before the page has finished mending.
     page.evaluate(drop, 2)
     page.wait_for_function("document.querySelector('#damage').value.startsWith('The teeth twist')")
     page.evaluate("""() => {
@@ -848,8 +849,20 @@ def check_metal(browser):
     page.wait_for_timeout(500)
     bio = {"x": 60, "y": 0, "width": 480, "height": 120}
     glass = page.screenshot(clip=bio)
+    # While it fades, the glass goes along with a visitor who keeps scrolling.
+    page.evaluate("""() => {
+      const metal = document.querySelector("#metal"), animate = metal.animate;
+      metal.animate = function (...args) {
+        const top = metal.getBoundingClientRect().top;
+        scrollBy(0, 40);
+        window.carried = top - metal.getBoundingClientRect().top;
+        scrollBy(0, -40);
+        return animate.apply(this, args);
+      };
+    }""")
     page.evaluate(drop, 8)
     page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
+    assert page.evaluate("carried") == 40 and not page.locator("#metal").get_attribute("style")
     assert "#" not in page.url and page.evaluate("scrollY") == 260
     assert difference(page, glass, page.screenshot(clip=bio)) < 1
     # Coming back starts at the mouth, not at the end that would leave again.
