@@ -34,7 +34,7 @@ function setupHammer(sound) {
     return metal ??= open(sound, drawHammer, () => bring("song"));
   };
 
-  for (const sign of ["pointerenter", "pointerdown", "focus"]) hammer.addEventListener(sign, () => { reach().catch(() => {}); });
+  for (const sign of ["pointerenter", "pointerdown", "focus"]) hammer.addEventListener(sign, () => { reach().then(sound.open).catch(() => {}); });
   let waiting = false;
   hammer.onclick = async () => {
     if (metal) return metal.press();
