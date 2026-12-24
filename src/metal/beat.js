@@ -1,4 +1,4 @@
-/* global pieceAt, stray */
+/* global cueAt, stray, unravel */
 /** @typedef {{context: AudioContext, out: AudioNode}} Desk */
 
 const sixteenth = 60 / 142 / 4;
@@ -40,9 +40,24 @@ function makeBooth({ context, out }, teeth, track) {
 
   /** @type {AudioBuffer | undefined} */
   let song;
-  let lead = 0, mix = 0, wrong = 1;
+  let lead = 0, mix = 0, way = unravel(0);
   const strip = new window.GainNode(context, { gain: 0 });
   strip.connect(lips);
+  const platter = new window.ConstantSourceNode(context, { offset: 0 });
+  platter.start();
+  const loop = (buffer, type, frequency, Q, bus) => {
+    const source = new window.AudioBufferSourceNode(context, { buffer, loop: true });
+    const filter = new window.BiquadFilterNode(context, { type, frequency, Q }), gain = new window.GainNode(context, { gain: 0 });
+    source.connect(filter).connect(gain).connect(bus);
+    source.start();
+    return { filter, gain };
+  };
+  const dust = context.createBuffer(1, rate * 3, rate), specks = dust.getChannelData(0);
+  for (let i = 0; i < 70; i++) {
+    const at = Math.floor(Math.random() * (specks.length - 90)), loud = Math.random() ** 3;
+    for (let k = 0; k < 90; k++) specks[at + k] += (Math.random() * 2 - 1) * loud * Math.exp(-k / 14);
+  }
+  const crackle = loop(dust, "highpass", 900, .5, master), whirl = loop(noise, "bandpass", 300, 3, room), rub = loop(noise, "bandpass", 900, 4, master);
   context.decodeAudioData(Uint8Array.from(window.atob(track.split(",")[1]), c => c.charCodeAt(0)).buffer).then(buffer => {
     lead = buffer.getChannelData(0).findIndex(level => Math.abs(level) > .1) / buffer.sampleRate - .0008;
     song = buffer;
@@ -52,12 +67,13 @@ function makeBooth({ context, out }, teeth, track) {
   function chop(piece, at = context.currentTime + .004) {
     if (!song || !mix) return;
     const length = 4 * sixteenth, seam = .003;
-    const source = new window.AudioBufferSourceNode(context, { buffer: song, playbackRate: 1 + stray(piece)[0] * .03 * wrong });
+    const source = new window.AudioBufferSourceNode(context, { buffer: song, playbackRate: 1 + stray(piece)[0] * .03 * way.wrong });
     const gate = new window.GainNode(context, { gain: 0 });
     gate.gain.setValueAtTime(0, at);
     gate.gain.linearRampToValueAtTime(1, at + seam);
     gate.gain.setValueAtTime(1, at + length);
     gate.gain.linearRampToValueAtTime(0, at + length + seam);
+    platter.connect(source.playbackRate);
     source.connect(gate).connect(strip);
     source.start(at, lead + piece * length);
     source.stop(at + length + seam);
@@ -130,11 +146,11 @@ function makeBooth({ context, out }, teeth, track) {
     hiss(at, .045, "highpass", 8200, .9, fade(at, level, .04));
   }
   function bass(at, index) {
-    const [root, slide] = mix > .5 ? songRoots[(pieceAt((index >> 2) % 32, wrong) >> 2) % 2] : roots[(index >> 4) % 4];
+    const [root, slide] = mix > .5 ? songRoots[((cueAt(index & ~3, way).piece ?? 0) >> 2) % 2] : roots[(index >> 4) % 4];
     let length = 1;
     while (length < 5 && ![0, 16].some(row => teeth[(index + length) % 16 + row].metal === 3)) length++;
     const hold = length * sixteenth + .16;
-    const osc = tone(at, note(root) * 3.4, hold, fade(at, .62 - .22 * mix, hold, 0, drive));
+    const osc = tone(at, note(root) * 3.4, hold, fade(at, .62 - .22 * mix - .42 * way.melt * (1 - mix), hold, 0, drive));
     osc.frequency.exponentialRampToValueAtTime(note(root), at + .035);
     if (index % 16 > 9) {
       osc.frequency.setValueAtTime(note(root), at + hold * .42);
@@ -149,8 +165,8 @@ function makeBooth({ context, out }, teeth, track) {
   }
 
   function play(index, at) {
-    const tooth = index % 16;
-    if (index % 4 === 0) chop(pieceAt((index >> 2) % 32, wrong), at);
+    const { column: tooth, piece } = cueAt(index, way);
+    if (piece !== null) chop(piece, at);
     // The same metal above and below sounds once.
     for (const metal of new Set([teeth[tooth].metal, teeth[tooth + 16].metal])) {
       if (metal === 1) hat(at, tooth % 4 ? .2 : .3);
@@ -178,13 +194,42 @@ function makeBooth({ context, out }, teeth, track) {
     lips.frequency.setTargetAtTime(open === 1 ? 2e4 : 170 * 45 ** open, context.currentTime, .03);
     lips.Q.setTargetAtTime(open === 1 ? .5 : 2.5 - 2 * open, context.currentTime, .03);
   }
+  function splash() {
+    const at = context.currentTime + .004;
+    const gulp = tone(at, 340, .5, fade(at, .8, .5, .4));
+    gulp.frequency.exponentialRampToValueAtTime(46, at + .3);
+    hiss(at, .9, "bandpass", 1300, .5, fade(at, .55, .9, .9));
+    hiss(at + .05, 1.4, "highpass", 5200, .4, fade(at + .05, .16, 1.4, .9));
+    for (let i = 0; i < 22; i++) {
+      const wait = .12 + Math.random() ** 1.4 * 1.3, pitch = 500 + Math.random() * 1500;
+      tone(at + wait, pitch, .09, fade(at + wait, .07, .09, .8)).frequency.exponentialRampToValueAtTime(pitch * 2.1, at + wait + .07);
+    }
+  }
+  function land() {
+    const at = context.currentTime + .004;
+    tone(at, 120, .5, fade(at, .9, .5, 0, drive)).frequency.exponentialRampToValueAtTime(38, at + .2);
+    hiss(at, .05, "bandpass", 2400, .7, fade(at, .8, .05, .3));
+    hiss(at + .09, .03, "highpass", 3000, .5, fade(at + .09, .35, .03, .2));
+  }
   return {
-    smash, clank, chop, muffle,
-    /** @param {{loose: number, scramble: number, wrong: number}} way */
-    follow(way) {
-      ({ loose: mix, wrong } = way);
-      strip.gain.setTargetAtTime(mix, context.currentTime, .05);
-      muffle(1 - .45 * way.scramble);
+    smash, clank, chop, muffle, splash, land,
+    /** @param {ReturnType<typeof unravel>} next2 */
+    follow(next2) {
+      way = next2;
+      mix = way.song;
+      const now = context.currentTime, set = (param, to) => param.setTargetAtTime(to, now, .04);
+      set(strip.gain, mix);
+      set(crackle.gain.gain, .55 * way.set * (1 - way.burst));
+      set(whirl.gain.gain, .5 * way.wring * (1 - way.pool));
+      set(whirl.filter.frequency, 260 * 9 ** way.wring);
+      muffle(Math.min(1 - .62 * way.melt * (1 - way.song), 1 - .45 * way.scramble));
+    },
+    /** @param {number} speed */
+    drag(speed) {
+      const now = context.currentTime, off = Math.abs(speed - 1) * way.song * (1 - way.burst);
+      platter.offset.setTargetAtTime(way.stuck || !way.song || way.burst ? 0 : Math.max(-.97, Math.min(2.2, speed - 1)), now, .012);
+      rub.gain.gain.setTargetAtTime(Math.min(.5, off * .16), now, .012);
+      rub.filter.frequency.setTargetAtTime(700 + Math.min(4, Math.abs(speed)) * 900, now, .012);
     },
     start(delay = 0) {
       window.clearInterval(timer);

@@ -746,15 +746,23 @@ def check_metal(browser):
     page.wait_for_timeout(500)
     assert teeth.evaluate_all("all => all.filter(b => b.getAttribute('aria-label').endsWith('bare')).length") == 17
     jaw.evaluate("el => el.blur()")
-    drop = "depth => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * depth / 4)"
+    drop = "depth => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * depth / 7)"
     page.evaluate(drop, 1)
     page.wait_for_function("document.querySelector('.jaw').hidden")
     side.locator(".tools").wait_for(state="hidden")
     before = teeth.nth(7).get_attribute("aria-label")
     page.mouse.click(*resting(teeth.nth(7)))
     page.wait_for_function("text => document.querySelectorAll('.grill button')[7].getAttribute('aria-label') !== text", arg=before)
-    page.evaluate(drop, 4)
-    page.wait_for_function("document.querySelector('#damage').value === 'The teeth line up into the page you broke.'")
+    # The beat turns with the record, and a blow still changes a step.
+    page.evaluate(drop, 5)
+    page.wait_for_function("document.querySelector('#damage').value.startsWith('The pool froze into a record.')")
+    page.wait_for_function("document.elementFromPoint(300, 62).closest('.grill')")
+    names = "() => [...document.querySelectorAll('.grill button')].map(b => b.getAttribute('aria-label')).join()"
+    before = page.evaluate(names)
+    page.mouse.click(300, 62)
+    page.wait_for_function(f"before => ({names})() !== before", arg=before)
+    page.evaluate(drop, 7)
+    page.wait_for_function("document.querySelector('#damage').value === 'The pieces line up into the page you broke.'")
     page.wait_for_function("""() => {
       const boxes = [...document.querySelectorAll('.grill button')].map(el => el.getBoundingClientRect());
       return new Set(boxes.map(box => Math.round(box.x))).size === 8 && new Set(boxes.map(box => Math.round(box.y))).size === 4;
@@ -786,8 +794,8 @@ def check_metal(browser):
       const box = el.getBoundingClientRect();
       return box.left > -8 && box.right < innerWidth + 8 && box.width > 15 && box.height > 44;
     })""")
-    page.evaluate(drop, 3.9)
-    page.wait_for_function("document.querySelector('#damage').value === 'The teeth line up into the page you broke.'")
+    page.evaluate(drop, 6.9)
+    page.wait_for_function("document.querySelector('#damage').value === 'The pieces line up into the page you broke.'")
     assert page.evaluate("document.documentElement.scrollWidth") == 390
     side.locator(".repair").click()
     page.wait_for_function("document.activeElement?.id === 'hammer'")

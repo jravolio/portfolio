@@ -56,8 +56,8 @@ body.broken { background: #050102; text-shadow: none }
   position: absolute;
   inset: 0 0 auto;
   z-index: 1;
-  height: 500vh;
-  height: 500lvh;
+  height: 800vh;
+  height: 800lvh;
   color: #d9cdd0;
   font: italic 400 17px/1.45 Archivo, Helvetica, sans-serif;
   text-shadow: 0 0 6px #050102, 0 0 14px #050102, 0 0 28px #050102;
@@ -88,6 +88,7 @@ body.broken { background: #050102; text-shadow: none }
 .blood { color: #ff5a5f }
 .tools { right: 32px; bottom: 64px; display: flex; flex-direction: column; align-items: flex-end }
 #chrome .repair { position: fixed; right: 32px; bottom: 24px }
+#chrome.deep .repair { background: #050102a6; box-shadow: 0 0 12px 10px #050102a6 }
 #chrome :is(.tools button, .repair) {
   color: #f6eef0;
   line-height: 40px;

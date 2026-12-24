@@ -1,4 +1,15 @@
-/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite, unravel, floors, ease */
+/* global makeWorld, makeBooth, makeGrill, sixteenth, photographPage, breakGlass, shardCentre, paintPointer, hammerSprite, unravel, floors, plunge, landing, snap, ease */
+const chapters = [
+  "The teeth sit in the mouth.",
+  "The teeth come loose.",
+  "The teeth twist into a helix.",
+  "The helix melts into a rope of hot metal.",
+  "The rope pours into a black pool. The gold tooth falls in and is thrown back out.",
+  "The pool froze into a record. The gold tooth is the needle, and the song plays.",
+  "The bass broke the record into 32 pieces.",
+  "The pieces line up into the page you broke.",
+];
+
 /** @param {ReturnType<typeof setupSounds>} sound @param {string} track */
 function setupMetal(sound, track) {
   const hammer = /** @type {HTMLButtonElement} */ (document.querySelector("#hammer"));
@@ -32,7 +43,7 @@ function setupMetal(sound, track) {
   let shards = [];
   let mode = "whole", hits = 0, scroll = 0, blast = 0, busy = false;
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
-  let landed = false;
+  let landed = false, chapter = 0;
 
   function prepare() {
     if (world) return true;
@@ -67,18 +78,27 @@ function setupMetal(sound, track) {
     const { state } = world;
     const way = document.documentElement.scrollHeight - window.innerHeight;
     const goal = way - window.scrollY < 2 ? floors : floors * Math.max(0, window.scrollY / way);
-    const gap = goal - state.depth;
+    const gap = goal - state.depth, was = state.depth;
     if (reduced.matches) state.depth = Math.round(goal);
     else state.depth = Math.abs(gap) < 4e-4 ? goal : state.depth + gap * (1 - Math.exp(-dt * 11));
+    landed = state.depth === floors;
     if (gap) booth?.follow(unravel(state.depth));
-    if (landed === (state.depth === floors)) return;
-    landed = !landed;
-    if (!landed) return;
-    status.value = "The teeth line up into the page you broke.";
+    const here = Math.round(state.depth);
+    if (here !== chapter && (landed || here < floors)) status.value = chapters[chapter = here];
     if (reduced.matches) return;
+
+    const { pose } = world, turn = (state.depth - was) * -5.5, back = pose.scratch * (1 - Math.exp(-dt * 5));
+    pose.scratch = Math.max(-9, Math.min(9, pose.scratch + turn - back));
+    if (dt) booth?.drag(1 - (turn - back) / dt / (Math.PI * 2 / 16 / sixteenth));
+
+    const met = at => was < at && state.depth >= at, loud = sound.muted() ? undefined : booth;
+    if (met(plunge)) loud?.splash();
+    if (met(landing)) { state.jolt = .7; loud?.land(); }
+    if (met(snap)) { state.jolt = 1; state.pulse = 1; loud?.smash(3); }
+    if (!met(floors)) return;
     state.jolt = 1;
     for (const tooth of world.teeth) tooth.light = 1;
-    if (!sound.muted()) booth?.clank(24, 3);
+    loud?.clank(24, 3);
   }
 
   function loop(now) {
@@ -181,6 +201,7 @@ function setupMetal(sound, track) {
     cancelAnimationFrame(request);
     photo = undefined;
     landed = false;
+    chapter = 0;
     if (world) {
       world.fit([], [0, 0]);
       Object.assign(world.state, { full: false, depth: 0, focus: 0 });

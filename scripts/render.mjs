@@ -180,8 +180,8 @@ export function render() {
   const scene = ["art/pixels.js", "art/masthead.js", "art/desk.js", "art/frog.js",
     "art/hopper.js", "art/stars.js", "art/cursor.js", "sounds.js", "previews.js", "chat.js", "lately.js",
     "homepage.js", "night.js",
-    "metal/fracture.js", "metal/snapshot.js", "metal/shaders.js", "metal/mouth-shaders.js", "metal/gl.js", "metal/lettering.js",
-    "metal/drift.js", "metal/mouth.js", "metal/beat.js", "metal/grill.js", "metal/world.js", "metal/smash.js"]
+    "metal/fracture.js", "metal/snapshot.js", "metal/shaders.js", "metal/mouth-shaders.js", "metal/record-shaders.js", "metal/gl.js", "metal/lettering.js",
+    "metal/drift.js", "metal/vinyl.js", "metal/record.js", "metal/mouth.js", "metal/beat.js", "metal/grill.js", "metal/world.js", "metal/smash.js"]
     .map(source).join("\n");
   return `<!doctype html>
 <html lang="en">

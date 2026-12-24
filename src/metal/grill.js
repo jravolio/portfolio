@@ -1,4 +1,4 @@
-/* global melody, pieceAt, unravel */
+/* global melody, cueAt, unravel, snap */
 /** @typedef {NonNullable<ReturnType<typeof makeWorld>>} World */
 
 const metals = ["bare", "chrome hat", "ice roll", "blood 808", "gold clap"];
@@ -76,6 +76,7 @@ function makeGrill(side, world, hands) {
       if (still) return hands.redraw();
       world.spark(x, y);
       world.drip(x, y, .8);
+      world.splashAt(i);
       state.jolt = Math.min(1, state.jolt + .35);
       bite = Math.max(bite, .5);
     }, still ? 0 : 118);
@@ -162,9 +163,9 @@ function makeGrill(side, world, hands) {
 
   /** One sixteenth. @param {number} index */
   function step(index) {
-    const at = index % 16;
+    const { column: at, piece } = cueAt(index, unravel(state.depth));
     let push = 0;
-    if (state.depth > .5) teeth[pieceAt((index >> 2) % 32, unravel(state.depth).wrong)].light = 1;
+    if (state.depth > snap && piece !== null) teeth[piece].light = 1;
     for (const i of [at, at + 16]) {
       const tooth = teeth[i];
       tooth.light = 1;
@@ -215,6 +216,7 @@ function makeGrill(side, world, hands) {
     /** @param {number} dt @param {number} position Sixteenths since the beat began. */
     advance(dt, position) {
       if (hands.still()) return place();
+      pose.beat = Math.max(0, position);
       age += dt;
       const now = Math.floor(position);
       if (now !== last && now >= 0) step(now);

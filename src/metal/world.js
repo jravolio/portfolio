@@ -56,6 +56,7 @@ function makeWorld(canvas) {
     const w = Math.round(canvas.width * share), h = Math.round(canvas.height * share);
     const grid = Math.round(180 * Math.min(2.2, width / height));
     scene = stage(w, h);
+    mouth.resize(w, h);
     pools = { ripple: target(grid, 180), last: target(grid, 180), haze: target(w >> 2, h >> 2), swap: target(w >> 2, h >> 2) };
   }
 
@@ -103,6 +104,7 @@ function makeWorld(canvas) {
     const view = [width, height], pixels = [canvas.width, canvas.height];
     const torch = inside() ? [pointer.x / width * 2 - 1, 1 - pointer.y / height * 2] : [-.4, .5];
     gl.disable(gl.BLEND);
+    mouth.pour(time);
     into(scene);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -146,7 +148,7 @@ function makeWorld(canvas) {
 
   resize();
   return {
-    state, pointer, pose, teeth, resize, sink, advance, paint, engrave: mouth.engrave,
+    state, pointer, pose, teeth, resize, sink, advance, paint, engrave: mouth.engrave, splashAt: mouth.splashAt,
     boxes: () => mouth.boxes().map(([x, y, w, h, near, roll]) => [x * width, y * height, w * width, h * height, near, roll]),
     /** Pixels to one mouth unit. */
     unit: () => mouth.reach() * width / 2,
