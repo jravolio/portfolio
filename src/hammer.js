@@ -2,7 +2,6 @@
 /** @param {ReturnType<typeof setupSounds>} sound */
 function setupHammer(sound) {
   const hammer = /** @type {HTMLButtonElement} */ (document.querySelector("#hammer"));
-  const page = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("main, footer, canvas"));
   if (!("WebGL2RenderingContext" in window)) return;
   hammer.hidden = false;
   /** @param {Element | null} svg */
@@ -36,24 +35,33 @@ function setupHammer(sound) {
 
   for (const sign of ["pointerenter", "pointerdown", "focus"]) hammer.addEventListener(sign, () => { reach().then(sound.open).catch(() => {}); });
   let waiting = false;
+  /** @param {boolean} on */
+  function wait(on) {
+    waiting = on;
+    hammer.setAttribute("aria-pressed", String(on));
+  }
   hammer.onclick = async () => {
+    if (document.body.classList.contains("dark")) return leave();
     if (metal) return metal.press();
-    if (waiting) return;
-    waiting = true;
-    hammer.setAttribute("aria-pressed", "true");
+    wait(!waiting);
+    if (!waiting) return;
     sound.open();
-    try { (await reach()).press(); } catch { hammer.setAttribute("aria-pressed", "false"); }
-    waiting = false;
+    const side = await reach().catch(() => {});
+    if (!waiting) return;
+    wait(false);
+    side?.press();
   };
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && waiting) wait(false); });
 
+  function leave() {
+    if (window.history.state?.metal) return window.history.back();
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    visit();
+  }
   function visit() {
-    if (metal || window.location.hash !== "#chrome") return;
-    for (const part of page) part.hidden = true;
-    document.body.classList.add("broken");
-    reach().catch(() => {
-      for (const part of page) part.hidden = false;
-      document.body.classList.remove("broken");
-    });
+    const away = !metal && window.location.hash === "#chrome";
+    document.body.classList.toggle("dark", away);
+    if (away) reach().catch(() => document.body.classList.remove("dark"));
   }
   window.addEventListener("popstate", visit);
   visit();

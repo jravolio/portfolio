@@ -9,7 +9,7 @@ const melody = new Map([
   [32, -7], [35, -3], [38, 0], [42, 3], [46, 0], [48, -2], [51, 2], [54, 5], [58, 4], [62, -1],
 ]);
 
-/** Glass, hammer and whatever the teeth say, all synthesized. @param {Desk} desk @param {{metal: number}[]} teeth @param {Promise<string>} track */
+/** Glass, hammer and whatever the teeth say, all synthesized. @param {Desk} desk @param {{metal: number}[]} teeth @param {() => Promise<string>} track */
 function makeBooth({ context, out }, teeth, track) {
   const rate = context.sampleRate;
   const noise = context.createBuffer(1, rate * 2, rate);
@@ -40,7 +40,21 @@ function makeBooth({ context, out }, teeth, track) {
 
   /** @type {AudioBuffer | undefined} */
   let song;
-  let lead = 0, mix = 0, way = unravel(0);
+  let lead = 0, mix = 0, way = unravel(0), asked = false;
+  async function tune() {
+    if (asked) return;
+    asked = true;
+    try {
+      const data = await track();
+      const buffer = await context.decodeAudioData(Uint8Array.from(window.atob(data.split(",")[1]), c => c.charCodeAt(0)).buffer);
+      lead = buffer.getChannelData(0).findIndex(level => Math.abs(level) > .1) / buffer.sampleRate - .0008;
+      song = buffer;
+    } catch (error) {
+      asked = false;
+      window.console.error(error);
+    }
+  }
+  tune();
   const volume = () => .4 * (1 - way.home);
   const strip = new window.GainNode(context, { gain: 0 });
   strip.connect(lips);
@@ -59,10 +73,6 @@ function makeBooth({ context, out }, teeth, track) {
     for (let k = 0; k < 90; k++) specks[at + k] += (Math.random() * 2 - 1) * loud * Math.exp(-k / 14);
   }
   const crackle = loop(dust, "highpass", 900, .5, master), whirl = loop(noise, "bandpass", 300, 3, room), rub = loop(noise, "bandpass", 900, 4, master);
-  track.then(data => context.decodeAudioData(Uint8Array.from(window.atob(data.split(",")[1]), c => c.charCodeAt(0)).buffer)).then(buffer => {
-    lead = buffer.getChannelData(0).findIndex(level => Math.abs(level) > .1) / buffer.sampleRate - .0008;
-    song = buffer;
-  }, window.console.error);
 
   /** @param {number} piece */
   function chop(piece, at = context.currentTime + .004) {
@@ -235,6 +245,7 @@ function makeBooth({ context, out }, teeth, track) {
       rub.filter.frequency.setTargetAtTime(700 + Math.min(4, Math.abs(speed)) * 900, now, .012);
     },
     start(delay = 0) {
+      tune();
       window.clearInterval(timer);
       level(volume());
       step = 0;

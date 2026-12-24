@@ -759,6 +759,7 @@ def check_metal(browser):
     page.set_viewport_size({"width": 600, "height": 440})
     page.wait_for_function("document.querySelector('#metal').height === 440")
     assert page.locator(".shield").count() == 1
+    page.evaluate("document.querySelector('.ticker span').getAnimations()[0].currentTime = 20000")
     for line in ["Cracked. Two more hits.", "Badly cracked. One more hit."]:
         page.mouse.click(290, 200)
         page.wait_for_function("text => document.querySelector('#damage').value === text", arg=line)
@@ -845,6 +846,7 @@ def check_metal(browser):
     page.wait_for_function("document.activeElement?.id === 'hammer'")
     assert page.locator("main").is_visible() and side.is_hidden() and "#" not in page.url
     assert page.evaluate("scrollY") == 260
+    assert page.evaluate("document.querySelector('.ticker span').getAnimations()[0].currentTime") >= ticker >= 20000
     # From here on the browser no longer helps to find it.
     page.evaluate("history.scrollRestoration = 'manual'")
     page.go_forward()
@@ -990,9 +992,135 @@ def check_metal(browser):
     context.close()
 
 
+def check_waiting(browser):
+    page = browser.new_page(viewport={"width": 600, "height": 400})
+    page.set_default_timeout(15000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    # The code waits for late(), and the graphics card is not done before window.compiled.
+    page.add_init_script("""{
+      const { getExtension, getProgramParameter } = WebGL2RenderingContext.prototype;
+      WebGL2RenderingContext.prototype.getExtension = function (name) {
+        return name === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: 0x91B1 } : getExtension.call(this, name);
+      };
+      WebGL2RenderingContext.prototype.getProgramParameter = function (program, name) {
+        return name === 0x91B1 ? !!window.compiled : getProgramParameter.call(this, program, name);
+      };
+      window.hold = () => { document.head.append = script => {
+        window.late = () => { delete document.head.append; document.head.append(script); };
+      }; };
+      window.gone = name => { document.head.append = script => {
+        if (script.src.endsWith(name)) { script.src = "gone.js"; delete document.head.append; }
+        HTMLHeadElement.prototype.append.call(document.head, script);
+      }; };
+    }""")
+    page.goto(SITE)
+    page.wait_for_selector("body.ready", state="attached")
+    hammer, shield, main = (page.locator(name) for name in ("#hammer", ".shield", "main"))
+    # A click by hand would scroll up to the hammer first.
+    press, pressed = lambda: hammer.evaluate("el => el.click()"), lambda: hammer.get_attribute("aria-pressed")
+    home = "document.querySelector('main').checkVisibility({ visibilityProperty: true }) && !location.hash && scrollY === 260"
+    page.evaluate("hold(); scrollTo(0, 260)")
+    # Leaving a visit before it has loaded anything brings the homepage back where it was.
+    page.evaluate("location.hash = '#chrome'")
+    page.wait_for_function("!document.querySelector('main').checkVisibility({ visibilityProperty: true })")
+    page.go_back()
+    page.wait_for_function(home)
+    page.evaluate("location.hash = '#chrome'")
+    page.wait_for_function("!document.querySelector('main').checkVisibility({ visibilityProperty: true })")
+    press()
+    page.wait_for_function(home)
+    # The hammer can be put down again while its code is on the way.
+    press()
+    assert pressed() == "true"
+    press()
+    assert pressed() == "false"
+    press()
+    page.keyboard.press("Escape")
+    assert pressed() == "false"
+    page.evaluate("late()")
+    page.wait_for_function("document.querySelector('#metal')")
+    page.wait_for_timeout(100)
+    assert not shield.count() and main.is_visible()
+    # The same goes for a visit that waits for the graphics card.
+    page.evaluate("location.hash = '#chrome'")
+    page.wait_for_function("!document.querySelector('main').checkVisibility({ visibilityProperty: true })")
+    page.go_back()
+    page.wait_for_function(home)
+    page.evaluate("location.hash = '#chrome'")
+    page.wait_for_function("!document.querySelector('main').checkVisibility({ visibilityProperty: true })")
+    press()
+    page.wait_for_function(home)
+    assert not shield.count()
+
+    # The page keeps still between the first hit and its crack, and turning the phone takes the hit back.
+    page.evaluate("gone('song.js')")
+    press()
+    page.mouse.click(290, 200)
+    page.wait_for_selector("body.held", state="attached")
+    page.mouse.wheel(0, 300)
+    page.wait_for_timeout(200)
+    assert page.evaluate("scrollY") == 260
+    page.set_viewport_size({"width": 500, "height": 400})
+    shield.wait_for(state="detached")
+    assert main.is_visible() and not page.locator("body.held").count()
+    # So does Escape. Picking the hammer up again asks for a new hit.
+    page.evaluate("""() => {
+      const { decode } = HTMLImageElement.prototype;
+      HTMLImageElement.prototype.decode = async () => { throw new Error("No picture this time"); };
+      window.develop = () => { HTMLImageElement.prototype.decode = decode; };
+    }""")
+    press()
+    page.wait_for_timeout(100)
+    page.evaluate("develop()")
+    page.mouse.click(290, 200)
+    page.keyboard.press("Escape")
+    press()
+    page.evaluate("window.compiled = true")
+    page.wait_for_function("!document.querySelector('#metal').style.visibility")
+    page.wait_for_timeout(300)
+    assert shield.count() and main.is_visible() and not page.locator("body.held").count()
+    # A picture or a song that failed is asked for again.
+    page.mouse.click(290, 200)
+    page.wait_for_function("document.querySelector('#damage').value.startsWith('Cracked')")
+    assert page.locator(".print").count() == 1
+    # Without motion the next hit opens the metal side with no glass in the way.
+    page.emulate_media(reduced_motion="reduce")
+    page.mouse.click(290, 200)
+    page.wait_for_selector("body.broken", state="attached")
+    page.wait_for_function("window.song")
+    page.mouse.move(300, 20)
+    looks = []
+    for _ in range(2):
+        page.wait_for_function("document.querySelectorAll('.grill button')[7].getAttribute('aria-label') === 'Step 8, top, bare'")
+        page.wait_for_timeout(400)
+        page.evaluate("dispatchEvent(new Event('scroll'))")
+        looks.append(page.screenshot())
+        page.go_back()
+        page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
+        page.go_forward()
+        page.wait_for_selector("body.broken", state="attached")
+    assert difference(page, *looks) < 1
+    page.go_back()
+    page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
+
+    # Coming forward after a reload still finds the spot where the page broke.
+    page.emulate_media(reduced_motion="no-preference")
+    page.reload()
+    page.wait_for_selector("body.ready", state="attached")
+    page.evaluate("window.compiled = true; scrollTo(0, 260)")
+    page.go_forward()
+    page.wait_for_selector("body.broken", state="attached")
+    page.go_back()
+    page.wait_for_function(home)
+    assert not errors, errors
+    page.close()
+
+
 def verify(browser):
     check_sounds(browser)
     check_metal(browser)
+    check_waiting(browser)
     check_homepage(browser)
     check_lately(browser)
     check_chat(browser)

@@ -119,7 +119,9 @@ function makeCamera(scene) {
       const body = /** @type {HTMLElement} */ (document.body.cloneNode());
       body.classList.remove("broken");
       body.style.height = height + tile + "px";
-      film = { key, styles, back: print({ ...size, height: height + tile }, styles, new window.XMLSerializer().serializeToString(body)) };
+      const back = print({ ...size, height: height + tile }, styles, new window.XMLSerializer().serializeToString(body));
+      back.catch(() => { if (film?.back === back) film = undefined; });
+      film = { key, styles, back };
     }
     return { size, ...film };
   }

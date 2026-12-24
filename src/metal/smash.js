@@ -48,7 +48,7 @@ function setupMetal(sound, drawHammer, song, type) {
   let shards = [];
   let mode = "whole", hits = 0, scroll = 0, blast = 0, busy = false;
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
-  let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0, shots = 0;
+  let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0, shots = 0, turn = 0;
 
   /** @type {Promise<void>} */
   let ready;
@@ -61,7 +61,7 @@ function setupMetal(sound, drawHammer, song, type) {
     world = null;
     hammer.hidden = true;
     for (const part of page) part.hidden = false;
-    document.body.classList.remove("broken");
+    document.body.classList.remove("broken", "dark");
   }
   function prepare() {
     if (world) return true;
@@ -220,7 +220,7 @@ function setupMetal(sound, drawHammer, song, type) {
 
   async function listen() {
     const desk = await sound.open();
-    if (desk && world) booth ??= makeBooth(desk, world.teeth, song());
+    if (desk && world) booth ??= makeBooth(desk, world.teeth, song);
   }
   /** @param {number} delay */
   async function drop(delay) {
@@ -233,6 +233,8 @@ function setupMetal(sound, drawHammer, song, type) {
   function arm() {
     if (!prepare()) return;
     mode = "armed";
+    turn++;
+    busy = false;
     hits = 0;
     shards = [];
     hammer.setAttribute("aria-pressed", "true");
@@ -292,21 +294,23 @@ function setupMetal(sound, drawHammer, song, type) {
 
   async function strike(x, y, mouse) {
     if (mode !== "armed" || busy || !world) return;
+    const mine = turn;
     busy = true;
+    document.documentElement.classList.add("cracked");
+    measure();
     if (!reduced.matches) {
       swing(x, y, mouse);
       const impact = new Promise(resolve => window.setTimeout(resolve, 118));
       try { await Promise.all([hits ? null : shoot(), impact]); } catch (error) { window.console.error(error); }
     }
     await ready;
+    if (mine !== turn || mode !== "armed") return;
     busy = false;
-    if (mode !== "armed") return;
-    if (!print) return open(true);
+    if (reduced.matches || !print) return open(true);
     if (!hits) {
       world.state.clock = 0;
       const h = window.innerHeight;
       shards = [{ points: [[0, 0], [wide, 0], [wide, h], [0, h]], loose: false, start: 1e6 }];
-      document.documentElement.classList.add("cracked");
     }
     hits++;
     const size = Math.max(.6, Math.min(1.35, Math.min(window.innerWidth, window.innerHeight) / 760));
@@ -353,6 +357,7 @@ function setupMetal(sound, drawHammer, song, type) {
     hold();
     for (const part of page) part.hidden = true;
     side.hidden = false;
+    document.body.classList.remove("dark");
     document.body.classList.add("broken");
     document.body.style.setProperty("--rise", `${-scroll}px`);
     window.scrollTo(0, 0);
@@ -362,7 +367,10 @@ function setupMetal(sound, drawHammer, song, type) {
     state.full = true;
     silence = -1.05;
     grill?.enter();
-    if (still) shards = [];
+    if (still) {
+      shards = [];
+      world.fit([], [0, 0]);
+    }
     side.querySelector("h1")?.focus({ preventScroll: true });
     status.value = "The page shattered. You are on the metal side.";
     if (!sound.muted()) drop(1.05);
@@ -478,7 +486,7 @@ function setupMetal(sound, drawHammer, song, type) {
       if (!world) return;
       const moved = measure();
       // A phone's address bar resizes the window while its visitor picks a spot.
-      if (mode === "armed" && !hits) {
+      if (mode === "armed" && !hits && !busy) {
         if (!reduced.matches) camera.load(height());
         return;
       }
@@ -505,7 +513,9 @@ function setupMetal(sound, drawHammer, song, type) {
 
   function visit() {
     if (mode !== "whole" || window.location.hash !== "#chrome" || hammer.hidden || !prepare()) return;
-    if (rehearsed) open(true); else ready.then(visit);
+    if (rehearsed) return open(true);
+    document.body.classList.add("dark");
+    ready.then(visit);
   }
   if (prepare()) visit();
   return { press };
