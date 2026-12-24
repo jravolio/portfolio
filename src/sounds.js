@@ -50,13 +50,16 @@ function setupSounds(recording) {
       return null;
     }
   };
+  /** @type {Record<string, number>} */
+  const calls = {};
   const play = async (part = "click") => {
     if (muted || document.hidden) return;
+    const call = calls[part] = (calls[part] ?? 0) + 1;
     try {
       const context = await wake();
       sample ??= context.decodeAudioData(Uint8Array.from(window.atob(recording.split(",")[1]), c => c.charCodeAt(0)).buffer);
       const buffer = await sample;
-      if (muted || document.hidden) return;
+      if (muted || document.hidden || call !== calls[part]) return;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);

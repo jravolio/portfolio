@@ -93,7 +93,7 @@ function makeWorld(canvas) {
     blows = blows.filter(blow => blow.age < .75);
     mouth.advance(dt);
 
-    slow = slow * .97 + (dt > .021 ? .03 : 0);
+    slow = slow * .97 + (lit && dt > .021 ? .03 : 0);
     if (slow > .6 && budget > 7e5) {
       budget *= .7;
       slow = 0;
@@ -167,15 +167,15 @@ function makeWorld(canvas) {
     return done;
   }
   async function sharpen() {
-    await link(glass, gap);
-    mesh([{ points: [[0, 0], [1, 0], [1, 1], [0, 1]], loose: true, start: 1 }], [0, 0]);
-    while (!dab()) await idle();
+    await link([glass, gap]);
+    const pane = () => mesh([{ points: [[0, 0], [1, 0], [1, 1], [0, 1]], loose: true, start: 1 }], [0, 0]);
+    for (pane(); !dab(); pane()) await idle();
     mesh([], [0, 0]);
     await idle();
   }
   /** @param {() => Promise<void>} rest */
   async function rehearse(rest) {
-    await link();
+    await link(undefined, rest);
     const scenes = [0, 0, 1.6, 2.7, 3.5, 4.6, 5.4, 6, 6.8];
     for (let i = 0; i < scenes.length;) {
       await rest();

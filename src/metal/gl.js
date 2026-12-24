@@ -159,11 +159,17 @@ function openMetal(canvas) {
     while (fence && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) await pause();
     gl.deleteSync(fence);
   }
-  /** @param {Program[]} wanted All that are left, if none are named. */
-  async function link(...wanted) {
-    const batch = programs.filter(({ use }) => !wanted.length || wanted.includes(use));
+  /** @param {Program[]} [wanted] All that are left, if none are named. @param {() => Promise<void>} [rest] */
+  async function link(wanted, rest) {
+    const batch = programs.filter(({ use }) => !wanted || wanted.includes(use));
     while (parallel && !gl.isContextLost() && !batch.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) await pause();
-    for (const { finish } of batch) finish();
+    for (const { finish } of batch) {
+      if (!parallel && rest) {
+        await pause();
+        await rest();
+      }
+      finish();
+    }
     programs = programs.filter(one => !batch.includes(one));
   }
   return { gl, link, taste, idle, program, texture, target, stage, into, draw, drop };

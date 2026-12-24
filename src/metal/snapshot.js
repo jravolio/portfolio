@@ -73,6 +73,7 @@ function keepLines(part, copy) {
     });
   }
   copy.style.cssText += "white-space:pre-line;text-wrap:nowrap";
+  for (const child of copy.querySelectorAll("*")) /** @type {HTMLElement} */ (child).style.whiteSpace = "inherit";
 }
 
 /** @param {Element} part @param {HTMLElement} copy @param {CSSStyleDeclaration} style */
@@ -121,13 +122,16 @@ function keepText(part, copy, style, scale, moved) {
   const sway = new window.DOMMatrix(style.transform).m42;
   const above = parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth) + (pitch - lines[0].height) / 2;
   const lost = (part.getBoundingClientRect().top + above - first) * scale, slip = lost > 0 && lost < 1 / 16 ? lost : 0;
-  const rests = tops.map(top => {
-    const base = top - sway + ascent(style) * parseFloat(style.fontSize);
+  const rise = ascent(style) * parseFloat(style.fontSize) - sway, rests = tops.map(top => {
+    const base = top + rise;
     return base * scale + slip - Math.round(Math.floor(base * 64) / 64 * scale);
   });
   const up = Math.min(0, Math.floor((.46 - Math.max(...rests)) * 64)), least = Math.ceil((-.5 - Math.min(...rests)) * 64);
   const move = Math.max(up, least) / 64;
-  if (move !== moved) copy.style.cssText += `position:relative;top:${(parseFloat(style.top) || 0) + (move - moved) / scale}px`;
+  const shift = (move - moved) / scale;
+  if (shift && /grid|flex/.test(parent.display)) {
+    copy.style.cssText += `margin-top:${parseFloat(style.marginTop) + shift}px;margin-bottom:${parseFloat(style.marginBottom) - shift}px`;
+  } else if (shift) copy.style.cssText += `position:relative;top:${(parseFloat(style.top) || 0) + shift}px`;
   return move;
 }
 

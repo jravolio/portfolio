@@ -687,7 +687,10 @@ def check_sounds(browser):
     # A silent player that never starts must not keep the sounds waiting.
     page.reload()
     page.evaluate("void (HTMLMediaElement.prototype.play = () => new Promise(() => {}))")
-    chat.tap()
+    # Clicks that pile up behind it play once.
+    for _ in range(3):
+        chat.tap()
+    assert page.evaluate("!window.mixer")
     page.wait_for_function("window.mixer?.state === 'running' && clicks.length === 1")
     # Browsers that don't stop the page for the speakers have no use for one.
     page.reload()
@@ -1021,9 +1024,12 @@ def check_waiting(browser):
         linkProgram.call(this, program);
       };
       WebGL2RenderingContext.prototype.getExtension = function (name) {
-        return name === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: 0x91B1 } : getExtension.call(this, name);
+        if (name !== "KHR_parallel_shader_compile") return getExtension.call(this, name);
+        return window.blind ? null : { COMPLETION_STATUS_KHR: 0x91B1 };
       };
+      window.asked = new Set();
       WebGL2RenderingContext.prototype.getProgramParameter = function (program, name) {
+        if (name === this.LINK_STATUS) asked.add(program);
         return name === 0x91B1 ? !!window.compiled || !!window.glassy && linked.indexOf(program) < 2 : getProgramParameter.call(this, program, name);
       };
       window.built = new Set();
@@ -1163,19 +1169,22 @@ def check_waiting(browser):
     # No other shader is built between a hit and its crack, because that would hold the crack back.
     page.go_back()
     page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
-    page.reload()
-    page.wait_for_selector("body.ready", state="attached")
-    page.evaluate("window.glassy = true")
-    press()
-    shield.wait_for()
-    page.wait_for_function("built.size === 2")
-    assert page.evaluate("""async () => {
-      addEventListener("click", () => { window.compiled = true; }, { once: true });
-      document.elementFromPoint(290, 200).dispatchEvent(new PointerEvent("click", { bubbles: true, clientX: 290, clientY: 200 }));
-      while (!document.querySelector("#damage").value.startsWith("Cracked")) await new Promise(done => setTimeout(done));
-      return built.size;
-    }""") == 2
-    page.wait_for_function("built.size > 15")
+    # Firefox can't say when a shader is ready, and asking for one waits for it.
+    for blind in (False, True):
+        page.reload()
+        page.wait_for_selector("body.ready", state="attached")
+        shaders, waits = page.evaluate("""async blind => {
+          Object.assign(window, { glassy: true, blind });
+          const until = async test => { while (!test()) await new Promise(done => setTimeout(done)); };
+          document.querySelector("#hammer").click();
+          await until(() => document.querySelector(".shield"));
+          document.querySelector(".shield").dispatchEvent(new PointerEvent("click", { bubbles: true, clientX: 290, clientY: 200 }));
+          window.compiled = true;
+          await until(() => document.querySelector("#damage").value.startsWith("Cracked"));
+          return [built.size, asked.size];
+        }""", blind)
+        assert shaders == 2 and (waits == 2 or not blind)
+        page.wait_for_function("built.size > 15")
     assert not errors, errors
     page.close()
 

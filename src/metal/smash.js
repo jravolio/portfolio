@@ -79,7 +79,7 @@ function setupMetal(sound, drawHammer, song, type) {
         say: text => { status.value = text; }, redraw: () => { if (reduced.matches) tick(0); },
       });
       sharp = world.sharpen();
-      ready = sharp.then(() => Promise.all([world?.rehearse(rest), document.fonts.load("italic 700 20px 'Archivo Poster'")])).then(() => {
+      ready = sharp.then(() => Promise.all([world?.rehearse(rest), document.fonts.load("italic 700 20px 'Archivo Poster'")])).then(rest).then(() => {
         world?.engrave();
         if (!hits) world?.paint();
         canvas.style.visibility = "";
@@ -349,7 +349,8 @@ function setupMetal(sound, drawHammer, song, type) {
     state.strain = 1;
     world.drip(x, y, 1.6);
     shake(6 + hits * 7);
-    if (!sound.muted()) booth?.smash(hits);
+    const blow = hits;
+    if (!sound.muted()) listen().then(() => booth?.smash(blow));
     status.value = ["Cracked. Two more hits.", "Badly cracked. One more hit.", ""][hits - 1];
     if (hits === 3) open(false);
     else if (hits === 1) run();
