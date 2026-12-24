@@ -71,7 +71,7 @@ function run(view, heading, studio, parade, wordmark, skull) {
     prompt = text;
     if (reduceMotion) paint();
   }
-  for (const link of document.querySelectorAll("a, .studio button")) {
+  for (const link of document.querySelectorAll("a, .studio button, #hammer")) {
     const show = () => showPrompt(link.getAttribute("data-command") || link.textContent.trim().toUpperCase());
     const reset = () => showPrompt("");
     link.addEventListener("pointerenter", () => { if (fine.matches) show(); });
@@ -81,7 +81,11 @@ function run(view, heading, studio, parade, wordmark, skull) {
   }
 
   const clearings = document.querySelectorAll(".intro, .studio, .planets, #experience, #lately, .parade, .works, .badges, .webring");
+  // The metal side covers the page, so the desk rests until it returns.
+  const away = () => surface.hidden;
+  const held = () => document.body.classList.contains("held");
   function layout() {
+    if (away()) return;
     const bounds = surface.getBoundingClientRect();
     const relative = (element) => {
       const r = element.getBoundingClientRect();
@@ -107,6 +111,8 @@ function run(view, heading, studio, parade, wordmark, skull) {
   }
 
   function paint(dt = 0) {
+    // A visit that starts on the metal side has no layout yet.
+    if (away() || !drawStars) return;
     view.clearRect(0, 0, surface.width, surface.height);
     // Keep a single viewport-sized backing store, including when every log is open.
     const scroll = window.scrollY;
@@ -128,9 +134,10 @@ function run(view, heading, studio, parade, wordmark, skull) {
 
   function step(now) {
     request = requestAnimationFrame(step);
+    if (held()) return;
     if (now - last < 1000 / 30 - 1 && window.scrollY === paintedScroll) return;
     const dt = Math.min((now - last) / 1000, .08);
-    time += dt;
+    if (!away()) time += dt;
     last = now;
     paint(dt);
   }
@@ -150,6 +157,8 @@ function run(view, heading, studio, parade, wordmark, skull) {
 
   layout();
   document.body.classList.add("ready");
+  surface.addEventListener("redraw", layout);
+  surface.dispatchEvent(new window.Event("ready"));
   const observer = new ResizeObserver(layout);
   observer.observe(surface);
   observer.observe(document.body);

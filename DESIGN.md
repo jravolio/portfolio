@@ -30,6 +30,32 @@ on hover. The ticker, waving headings, buttons and tape are decoration, so none 
 holds the only copy of a fact. Never pad the visitor count. Keep career
 details and navigation available without the canvas.
 
+## Metal side
+
+The other half of the site, reached with the hammer. It answers the homepage’s pixels with
+black liquid metal, blood red light and a trap beat. One idea carries it: the mouth is the
+drum machine. New work here should change what the mouth does or how it sounds, and leave
+sections, cards and menus on the homepage.
+
+Light the skin with a few hard-edged lamps so most of the frame stays black. Red belongs
+to the light and to the 808. Chrome, ice, gold and blood each mean one sound, on the teeth
+and in the legend, so never use them for decoration. Keep the rows engraved with sixteen
+characters each.
+
+Use Archivo Italic at 17px, 14px on short windows. The words sit in the lower corners, or
+under the chin on portrait phones, and never over the teeth. The jaw opens on the 808 and
+settles while a pointer or the keyboard is on the teeth, so they hold still to be hit.
+
+Below the mouth the scroll tells one story in one piece of metal: teeth, helix, rope, pool,
+record, glass, page. Each thing has to cause the next, so never cut or fade to something new.
+Everything sits on black. The liquid glows while it is hot and cools to black and chrome.
+The pool stays black and is drawn by its waves. Keep the needle gold only because that tooth
+is the clap. On the glass just the edge of each piece keeps the colour of its metal, so the
+beat can still be read. The broken page stays scrambled until the pieces line up. The last
+screen gives it back: the page grows to its own size and the real one takes over, and nothing
+may move, blur or change colour when it does. The words leave as soon as the scroll starts, and
+only the repair button comes along.
+
 <details>
 <summary>Archived Nocturne design for the retired valley</summary>
 

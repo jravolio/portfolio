@@ -10,12 +10,20 @@ function setupChat(messages) {
   let photo = 0;
   let timer = 0;
 
+  /** @param {() => void} then @param {number} ms */
+  function wait(then, ms, missed = false) {
+    timer = window.setTimeout(() => {
+      const seen = button.offsetParent && !document.body.classList.contains("held");
+      if (seen && !missed) then(); else wait(then, ms, !seen);
+    }, missed ? 250 : ms);
+  }
+
   function finish() {
     window.clearTimeout(timer);
     button.classList.remove("pressed", "typing");
     typed.textContent = "";
     if (!reduced.matches && !document.hidden) {
-      timer = window.setTimeout(() => next(false), 6500 + Math.random() * 2500);
+      wait(() => next(false), 6500 + Math.random() * 2500);
     }
   }
 
@@ -32,10 +40,9 @@ function setupChat(messages) {
       if (i >= line.length - 1) return finish();
       typed.textContent = line.slice(0, i + 1);
       const key = line[i];
-      const wait = key === "…" ? 380 : /[,.]/.test(key) ? 210 : 48 + Math.random() * 55;
-      timer = window.setTimeout(tick, wait);
+      wait(tick, key === "…" ? 380 : /[,.]/.test(key) ? 210 : 48 + Math.random() * 55);
     }
-    timer = window.setTimeout(tick, 110);
+    wait(tick, 110);
   }
 
   function next(clicked) {
