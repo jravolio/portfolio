@@ -184,7 +184,7 @@ function makeGrill(side, world, hands) {
   const sizes = buttons.map(() => "");
   /** Lay the buttons over the teeth. */
   function place() {
-    const boxes = world.boxes(), away = state.depth > .3;
+    const boxes = world.boxes(), away = state.depth > .12;
     buttons.forEach((button, i) => {
       const [x, y, wide, tall, near, roll] = boxes[i];
       button.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${roll.toFixed(3)}rad)`;
@@ -196,7 +196,9 @@ function makeGrill(side, world, hands) {
     });
     const [, low, , deep] = boxes[24];
     jaw.style.transform = `translateY(${(low + deep).toFixed(1)}px)`;
-    if (jaw.hidden !== away) jaw.hidden = away;
+    if (jaw.hidden === away) return;
+    jaw.hidden = away;
+    side.classList.toggle("deep", away);
   }
 
   return {

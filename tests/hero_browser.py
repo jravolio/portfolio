@@ -749,6 +749,7 @@ def check_metal(browser):
     drop = "depth => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * depth / 4)"
     page.evaluate(drop, 1)
     page.wait_for_function("document.querySelector('.jaw').hidden")
+    side.locator(".tools").wait_for(state="hidden")
     before = teeth.nth(7).get_attribute("aria-label")
     page.mouse.click(*resting(teeth.nth(7)))
     page.wait_for_function("text => document.querySelectorAll('.grill button')[7].getAttribute('aria-label') !== text", arg=before)

@@ -76,13 +76,9 @@ body.broken { background: #050102; text-shadow: none }
   cursor: ns-resize;
   touch-action: none;
 }
-#chrome :is(.liner, .tools) {
-  position: absolute;
-  top: calc(100vh - var(--foot));
-  top: calc(100svh - var(--foot));
-  translate: 0 -100%;
-}
-#chrome .liner { --foot: 32px; left: 32px; max-width: 30ch }
+#chrome :is(.liner, .tools) { position: fixed; transition: opacity 160ms, visibility 160ms }
+#chrome.deep :is(.liner, .tools) { opacity: 0; visibility: hidden }
+#chrome .liner { bottom: 32px; left: 32px; max-width: 30ch }
 #chrome .liner p + p { margin-top: 8px }
 #chrome .liner span { white-space: nowrap }
 #chrome b { font-weight: 600 }
@@ -90,7 +86,7 @@ body.broken { background: #050102; text-shadow: none }
 .ice { color: #b9cfe8 }
 .gold { color: #e8b457 }
 .blood { color: #ff5a5f }
-.tools { --foot: 64px; right: 32px; display: flex; flex-direction: column; align-items: flex-end }
+.tools { right: 32px; bottom: 64px; display: flex; flex-direction: column; align-items: flex-end }
 #chrome .repair { position: fixed; right: 32px; bottom: 24px }
 #chrome :is(.tools button, .repair) {
   color: #f6eef0;
@@ -110,16 +106,16 @@ body.broken { background: #050102; text-shadow: none }
 }
 @media (max-height: 560px) {
   #chrome { font-size: 14px }
-  #chrome .liner { --foot: 16px; left: 16px; max-width: 21ch }
-  .tools { --foot: 48px; right: 16px }
+  #chrome .liner { bottom: 16px; left: 16px; max-width: 21ch }
+  .tools { right: 16px; bottom: 48px }
   #chrome .repair { right: 16px; bottom: 8px }
 }
 @media (max-width: 800px) and (orientation: portrait) {
-  #chrome .liner { --foot: 156px; right: 20px; left: 20px; max-width: none }
-  .tools { --foot: 56px; right: auto; left: 20px; align-items: flex-start }
+  #chrome .liner { right: 20px; bottom: 156px; left: 20px; max-width: none }
+  .tools { right: auto; bottom: 56px; left: 20px; align-items: flex-start }
   #chrome .repair { right: auto; bottom: 16px; left: 20px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .broken #chrome :is(.liner, .tools, .repair) { animation: surface 700ms cubic-bezier(.23, 1, .32, 1) 2.2s both }
+  .broken #chrome :is(.liner, .tools, .repair) { animation: surface 700ms cubic-bezier(.23, 1, .32, 1) 2.2s backwards }
 }
 @keyframes surface { from { opacity: 0 } }
