@@ -1,6 +1,6 @@
-/* global recordShaders, metalShaders, makeFoundry, ballMesh, shardSeeds */
-/** @param {NonNullable<ReturnType<typeof openMetal>>} metal */
-function makeRecord(metal) {
+/* global recordShaders, metalShaders, ballMesh, shardSeeds */
+/** @param {NonNullable<ReturnType<typeof openMetal>>} metal @param {ReturnType<typeof makeFoundry>} cast */
+function makeRecord(metal, cast) {
   const { gl, program, target, into, draw, drop } = metal;
   const drops = program(recordShaders.drop, recordShaders.ball);
   const liquid = program(recordShaders.liquid), pool = program(recordShaders.pool);
@@ -50,7 +50,7 @@ function makeRecord(metal) {
     },
     press() {
       const size = 768;
-      label = makeFoundry(metal)(size, size, 90, 1, ink => {
+      label = cast(size, size, 90, 1, ink => {
         ink.translate(size / 2, size / 2);
         ink.textAlign = "center";
         for (const [text, y, em, most] of /** @type {[string, number, number, number][]} */ ([

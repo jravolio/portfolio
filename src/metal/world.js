@@ -1,4 +1,4 @@
-/* global sharpness, openMetal, metalShaders, mouthShaders, makeMouth, shardMesh, shardStride, lerp */
+/* global sharpness, pause, openMetal, metalShaders, mouthShaders, makeMouth, shardMesh, shardStride, lerp */
 /**
  * Everything drawn in liquid metal: the mouth, the pool under its skin and the flying glass.
  * @param {HTMLCanvasElement} canvas
@@ -6,7 +6,7 @@
 function makeWorld(canvas) {
   const metal = openMetal(canvas);
   if (!metal) return null;
-  const { gl, program, texture, target, stage, into, draw, drop } = metal;
+  const { gl, link, program, texture, target, stage, into, draw, drop } = metal;
   const ripple = program(metalShaders.ripple), blur = program(metalShaders.blur);
   const lift = program(mouthShaders.lift), print = program(mouthShaders.print);
   const glass = program(metalShaders.glass, metalShaders.shard);
@@ -147,9 +147,40 @@ function makeWorld(canvas) {
   }
   const inside = () => pointer.x > -1e3;
 
+  async function rehearse() {
+    await link();
+    mesh([{ points: [[0, 0], [1, 0], [1, 1], [0, 1]], loose: true, start: 1 }], [0, 0]);
+    blows.push({ x: 0, y: 0, seed: 0, age: 0 });
+    gl.scissor(0, 0, 1, 1);
+    const scenes = [0, 0, 1.6, 2.7, 3.5, 4.6, 5.4, 6, 6.8, 0];
+    for (const [i, depth] of scenes.entries()) {
+      await pause();
+      const last = i === scenes.length - 1;
+      Object.assign(state, { depth, full: i > 0 && !last });
+      if (last) {
+        mesh([], [0, 0]);
+        blows = [];
+      }
+      sink();
+      gl.enable(gl.SCISSOR_TEST);
+      owed = 1;
+      advance(0);
+      paint();
+      gl.disable(gl.SCISSOR_TEST);
+    }
+  }
+
+  /** @param {Parameters<typeof shardMesh>[0]} shards @param {[number, number]} hit */
+  function mesh(shards, hit) {
+    const points = shardMesh(shards, hit, 9);
+    vertices = points.length / shardStride;
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
+  }
+
   resize();
   return {
-    state, pointer, pose, teeth, resize, sink, advance, paint, engrave: mouth.engrave, splashAt: mouth.splashAt,
+    state, pointer, pose, teeth, resize, sink, advance, paint, rehearse, fit: mesh, engrave: mouth.engrave, splashAt: mouth.splashAt,
     boxes: () => mouth.boxes().map(([x, y, w, h, near, roll]) => [x * width, y * height, w * width, h * height, near, roll]),
     /** Pixels to one mouth unit. */
     unit: () => mouth.reach() * width / 2,
@@ -171,13 +202,6 @@ function makeWorld(canvas) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
       gl.generateMipmap(gl.TEXTURE_2D);
       paper = [picture.width, picture.height].map(size => size / sharpness());
-    },
-    /** @param {Parameters<typeof shardMesh>[0]} shards @param {[number, number]} hit */
-    fit(shards, hit) {
-      const mesh = shardMesh(shards, hit, 9);
-      vertices = mesh.length / shardStride;
-      gl.bindBuffer(gl.ARRAY_BUFFER, corners);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
     },
   };
 }

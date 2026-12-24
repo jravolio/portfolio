@@ -39,7 +39,7 @@ function makeMouth(metal) {
     ["teeth", "enamel", "tooth"], ["flesh", "latex", "flesh"], ["gum", "meat", "gum"], ["blob", "mercury", "blob"], ["spark", "ember", "spark"],
   ].map(([name, fragment, vertex]) => [name, program(mouthShaders[fragment], mouthShaders[vertex])]));
   const throat = program(mouthShaders.throat, metalShaders.screen);
-  const record = makeRecord(metal);
+  const cast = makeFoundry(metal), record = makeRecord(metal, cast);
 
   const ball = ballMesh(18);
   const seats = gl.createBuffer();
@@ -75,7 +75,7 @@ function makeMouth(metal) {
   }
   // One letter to a tooth, cast in the same foundry as the jaw.
   let engraving = target(16, 2);
-  const engrave = () => { engraving = makeFoundry(metal)(16 * 128, 2 * 128, 128, 1, ink => {
+  const engrave = () => { engraving = cast(16 * 128, 2 * 128, 128, 1, ink => {
     ink.font = "italic 700 124px 'Archivo Poster'";
     ink.textAlign = "center";
     engravings.forEach((line, below) => [...line].forEach((letter, i) => {

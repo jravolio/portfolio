@@ -1,4 +1,6 @@
 /* global metalShaders */
+const pause = () => new Promise(resolve => window.setTimeout(resolve, 12));
+
 /** @typedef {{texture: WebGLTexture, frame: WebGLFramebuffer, width: number, height: number}} Target */
 
 /** The few WebGL 2 calls the metal needs. Returns null where float targets are missing. @param {HTMLCanvasElement} canvas */
@@ -6,6 +8,9 @@ function openMetal(canvas) {
   const gl = /** @type {WebGL2RenderingContext} */ (canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "high-performance" }));
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null;
   const empty = gl.createVertexArray();
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  /** @type {{id: WebGLProgram, finish: () => void}[]} */
+  const programs = [];
 
   function program(fragment, vertex = metalShaders.screen) {
     const id = /** @type {WebGLProgram} */ (gl.createProgram());
@@ -17,15 +22,17 @@ function openMetal(canvas) {
       return shader;
     });
     gl.linkProgram(id);
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
-      throw new Error(stages.map(shader => gl.getShaderInfoLog(shader)).join("\n") || gl.getProgramInfoLog(id) || "Shader failed");
-    }
     /** @type {Map<string, {type: number, at: WebGLUniformLocation | null}>} */
     const uniforms = new Map();
-    for (let i = 0; i < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); i++) {
-      const info = gl.getActiveUniform(id, i);
-      if (info) uniforms.set(info.name, { type: info.type, at: gl.getUniformLocation(id, info.name) });
-    }
+    programs.push({ id, finish() {
+      if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
+        throw new Error(stages.map(shader => gl.getShaderInfoLog(shader)).join("\n") || gl.getProgramInfoLog(id) || "Shader failed");
+      }
+      for (let i = 0; i < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); i++) {
+        const info = gl.getActiveUniform(id, i);
+        if (info) uniforms.set(info.name, { type: info.type, at: gl.getUniformLocation(id, info.name) });
+      }
+    } });
     /** Bind the program and its values. Textures take units in the order given. @param {Record<string, any>} values */
     return values => {
       gl.useProgram(id);
@@ -119,5 +126,9 @@ function openMetal(canvas) {
       gl.deleteFramebuffer(old.frame);
     }
   }
-  return { gl, program, texture, target, stage, into, draw, drop };
+  async function link() {
+    while (parallel && !gl.isContextLost() && !programs.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) await pause();
+    for (const { finish } of programs) finish();
+  }
+  return { gl, link, program, texture, target, stage, into, draw, drop };
 }

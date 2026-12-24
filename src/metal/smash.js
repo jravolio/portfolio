@@ -50,8 +50,22 @@ function setupMetal(sound, drawHammer, song, type) {
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
   let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0, shots = 0;
 
+  /** @type {Promise<void>} */
+  let ready;
+  let rehearsed = false;
+
+  function close() {
+    if (mode === "broken") mend();
+    disarm();
+    canvas.remove();
+    world = null;
+    hammer.hidden = true;
+    for (const part of page) part.hidden = false;
+    document.body.classList.remove("broken");
+  }
   function prepare() {
     if (world) return true;
+    canvas.style.visibility = "hidden";
     side.before(canvas);
     [wide, tall] = [canvas.clientWidth, canvas.clientHeight];
     try { world = makeWorld(canvas); } catch (error) { window.console.error(error); }
@@ -60,12 +74,17 @@ function setupMetal(sound, drawHammer, song, type) {
         swing, still: () => reduced.matches, booth: () => sound.muted() ? undefined : booth,
         say: text => { status.value = text; }, redraw: () => { if (reduced.matches) tick(0); },
       });
-      // The engraving needs its typeface.
-      document.fonts.load("italic 700 20px 'Archivo Poster'").then(() => { world?.engrave(); if (reduced.matches) run(); });
+      ready = Promise.all([world.rehearse(), document.fonts.load("italic 700 20px 'Archivo Poster'")]).then(() => {
+        world?.engrave();
+        canvas.style.visibility = "";
+        rehearsed = true;
+      }).catch(error => {
+        window.console.error(error);
+        close();
+      });
       return true;
     }
-    canvas.remove();
-    hammer.hidden = true;
+    close();
     return false;
   }
 
@@ -241,7 +260,7 @@ function setupMetal(sound, drawHammer, song, type) {
       world.fit([], [0, 0]);
       Object.assign(world.state, { full: false, depth: 0, focus: 0 });
       world.sink();
-      world.paint();
+      if (rehearsed) world.paint();
     }
   }
 
@@ -272,11 +291,13 @@ function setupMetal(sound, drawHammer, song, type) {
 
   async function strike(x, y, mouse) {
     if (mode !== "armed" || busy || !world) return;
-    if (reduced.matches) return open(true);
     busy = true;
-    swing(x, y, mouse);
-    const impact = new Promise(resolve => window.setTimeout(resolve, 118));
-    try { await Promise.all([hits ? null : shoot(), impact]); } catch (error) { window.console.error(error); }
+    if (!reduced.matches) {
+      swing(x, y, mouse);
+      const impact = new Promise(resolve => window.setTimeout(resolve, 118));
+      try { await Promise.all([hits ? null : shoot(), impact]); } catch (error) { window.console.error(error); }
+    }
+    await ready;
     busy = false;
     if (mode !== "armed") return;
     if (!print) return open(true);
@@ -394,7 +415,7 @@ function setupMetal(sound, drawHammer, song, type) {
     disarm();
     status.value = "The site is back together.";
     if (!strolled) hammer.focus({ preventScroll: true });
-    if (window.location.hash === "#chrome") visit();
+    visit();
   }
 
   function goBack() {
@@ -473,13 +494,7 @@ function setupMetal(sound, drawHammer, song, type) {
     else if (mode === "broken" && !sound.muted()) booth?.start(.1);
   });
   reduced.addEventListener("change", run);
-  canvas.addEventListener("webglcontextlost", () => {
-    if (mode === "broken") mend();
-    disarm();
-    hammer.hidden = true;
-    canvas.remove();
-    world = null;
-  });
+  canvas.addEventListener("webglcontextlost", close);
   sound.onchange = () => {
     if (mode === "armed" && !sound.muted()) listen();
     if (mode !== "broken") return;
@@ -488,9 +503,9 @@ function setupMetal(sound, drawHammer, song, type) {
   };
 
   function visit() {
-    if (mode !== "whole" || hammer.hidden || !prepare()) return;
-    open(true);
+    if (mode !== "whole" || window.location.hash !== "#chrome" || hammer.hidden || !prepare()) return;
+    if (rehearsed) open(true); else ready.then(visit);
   }
-  if (window.location.hash === "#chrome") visit();
+  if (prepare()) visit();
   return { press };
 }
