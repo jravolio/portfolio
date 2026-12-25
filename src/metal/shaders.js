@@ -1,4 +1,5 @@
 const noiseGlsl = `
+uniform highp int one;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 spoke(vec2 p) { float a = hash(p) * 6.2832; return vec2(cos(a), sin(a)); }
 float noise(vec2 p) {

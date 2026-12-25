@@ -1,4 +1,4 @@
-/* global makeWorld, makeBooth, makeGrill, sixteenth, makeCamera, readBeats, setBeats, sharpness, breakGlass, shardCentre, unravel, floors, plunge, landing, snap, joined, ease, lerp */
+/* global pause, makeWorld, makeBooth, makeGrill, sixteenth, makeCamera, readBeats, setBeats, sharpness, breakGlass, shardCentre, unravel, floors, plunge, landing, snap, joined, ease, lerp */
 const chapters = [
   "The teeth sit in the mouth.",
   "The teeth come loose.",
@@ -50,9 +50,13 @@ function setupMetal(sound, drawHammer, song, type) {
   let request = 0, last = 0, rewind = 0, silence = 0, wide = 0, tall = 0;
   let landed = false, leaving = false, chapter = 0, goal = 0, length = 0, grown = 0, shots = 0, turn = 0;
 
+  /** The glass comes first, and everything behind it after. @type {Promise<void>} */
+  let sharp;
   /** @type {Promise<void>} */
   let ready;
-  let rehearsed = false;
+  let rehearsed = false, quiet = 0;
+  /** A shader in the making holds the screen, so none is built while the first hit lands. */
+  const rest = async () => { while (window.performance.now() < quiet) await pause(); };
 
   function close() {
     if (mode === "broken") mend();
@@ -74,8 +78,10 @@ function setupMetal(sound, drawHammer, song, type) {
         swing, still: () => reduced.matches, booth: () => sound.muted() ? undefined : booth,
         say: text => { status.value = text; }, redraw: () => { if (reduced.matches) tick(0); },
       });
-      ready = Promise.all([world.rehearse(), document.fonts.load("italic 700 20px 'Archivo Poster'")]).then(() => {
+      sharp = world.sharpen();
+      ready = sharp.then(() => Promise.all([world?.rehearse(rest), document.fonts.load("italic 700 20px 'Archivo Poster'")])).then(rest).then(() => {
         world?.engrave();
+        if (!hits) world?.paint();
         canvas.style.visibility = "";
         rehearsed = true;
       }).catch(error => {
@@ -265,7 +271,7 @@ function setupMetal(sound, drawHammer, song, type) {
       world.fit([], [0, 0]);
       Object.assign(world.state, { full: false, depth: 0, focus: 0 });
       world.sink();
-      if (rehearsed) world.paint();
+      if (rehearsed) world.paint(); else canvas.style.visibility = "hidden";
     }
   }
 
@@ -298,6 +304,7 @@ function setupMetal(sound, drawHammer, song, type) {
     if (mode !== "armed" || busy || !world) return;
     const mine = turn;
     busy = true;
+    if (!hits) quiet = window.performance.now() + 1000;
     document.documentElement.classList.add("cracked");
     measure();
     if (!reduced.matches) {
@@ -305,16 +312,22 @@ function setupMetal(sound, drawHammer, song, type) {
       const impact = new Promise(resolve => window.setTimeout(resolve, 118));
       try { await Promise.all([hits ? null : shoot(), impact]); } catch (error) { window.console.error(error); }
     }
-    await ready;
+    await sharp.catch(() => {});
+    if (reduced.matches || !print || hits === 2) {
+      quiet = 0;
+      await ready;
+    }
     if (mine !== turn || mode !== "armed") return;
     busy = false;
     if (reduced.matches || !print) return open(true);
     if (!hits) {
+      canvas.style.visibility = "";
       world.state.clock = 0;
       const h = window.innerHeight;
       shards = [{ points: [[0, 0], [wide, 0], [wide, h], [0, h]], loose: false, start: 1e6 }];
     }
     hits++;
+    quiet = Math.min(quiet, window.performance.now() + 60);
     const size = Math.max(.6, Math.min(1.35, Math.min(window.innerWidth, window.innerHeight) / 760));
     const all = Math.hypot(window.innerWidth, window.innerHeight);
     const force = [
@@ -336,7 +349,8 @@ function setupMetal(sound, drawHammer, song, type) {
     state.strain = 1;
     world.drip(x, y, 1.6);
     shake(6 + hits * 7);
-    if (!sound.muted()) booth?.smash(hits);
+    const blow = hits;
+    if (!sound.muted()) listen().then(() => booth?.smash(blow));
     status.value = ["Cracked. Two more hits.", "Badly cracked. One more hit.", ""][hits - 1];
     if (hits === 3) open(false);
     else if (hits === 1) run();

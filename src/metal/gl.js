@@ -1,5 +1,6 @@
 /* global metalShaders */
-const pause = () => new Promise(resolve => window.setTimeout(resolve, 12));
+const pause = () => new Promise(resolve => window.setTimeout(resolve, 4));
+const enough = new Error("One new program at a time");
 
 /** @typedef {{texture: WebGLTexture, frame: WebGLFramebuffer, width: number, height: number}} Target */
 
@@ -9,8 +10,12 @@ function openMetal(canvas) {
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null;
   const empty = gl.createVertexArray();
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
-  /** @type {{id: WebGLProgram, finish: () => void}[]} */
-  const programs = [];
+  /** @typedef {(values: Record<string, any>) => void} Program */
+  /** @type {{id: WebGLProgram, use: Program, finish: () => void}[]} */
+  let programs = [];
+  /** @type {Set<Program>} */
+  const drawn = new Set();
+  let fresh = Infinity;
 
   function program(fragment, vertex = metalShaders.screen) {
     const id = /** @type {WebGLProgram} */ (gl.createProgram());
@@ -24,7 +29,7 @@ function openMetal(canvas) {
     gl.linkProgram(id);
     /** @type {Map<string, {type: number, at: WebGLUniformLocation | null}>} */
     const uniforms = new Map();
-    programs.push({ id, finish() {
+    const finish = () => {
       if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
         throw new Error(stages.map(shader => gl.getShaderInfoLog(shader)).join("\n") || gl.getProgramInfoLog(id) || "Shader failed");
       }
@@ -32,9 +37,16 @@ function openMetal(canvas) {
         const info = gl.getActiveUniform(id, i);
         if (info) uniforms.set(info.name, { type: info.type, at: gl.getUniformLocation(id, info.name) });
       }
-    } });
-    /** Bind the program and its values. Textures take units in the order given. @param {Record<string, any>} values */
-    return values => {
+      gl.useProgram(id);
+      gl.uniform1i(uniforms.get("one")?.at ?? null, 1);
+    };
+    /** Bind the program and its values. Textures take units in the order given. @type {Program} */
+    const use = values => {
+      if (!drawn.has(use)) {
+        if (!fresh) throw enough;
+        fresh--;
+        drawn.add(use);
+      }
       gl.useProgram(id);
       let unit = 0;
       for (const [name, value] of Object.entries(values)) {
@@ -52,6 +64,8 @@ function openMetal(canvas) {
         else gl.uniform4fv(uniform.at, value);
       }
     };
+    programs.push({ id, use, finish });
+    return use;
   }
 
   function texture(smooth = true, mips = false) {
@@ -67,7 +81,7 @@ function openMetal(canvas) {
 
   /** @param {number} width @param {number} height @param {number} [format] @returns {Target} */
   function target(width, height, format = gl.RGBA16F, mips = false) {
-    const id = texture(format !== gl.R32F, mips);
+    const id = texture(format !== gl.R32F && format !== gl.RGBA32F, mips);
     gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1, format, width, height);
     const frame = /** @type {WebGLFramebuffer} */ (gl.createFramebuffer());
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
@@ -126,15 +140,37 @@ function openMetal(canvas) {
       gl.deleteFramebuffer(old.frame);
     }
   }
+  /** Draw something with one program that never drew before, and stop at the next. @param {() => void} work @returns {boolean} Whether it got to the end. */
+  function taste(work) {
+    fresh = 1;
+    try {
+      work();
+      return true;
+    } catch (error) {
+      if (error !== enough) throw error;
+      return false;
+    } finally {
+      fresh = Infinity;
+    }
+  }
   async function idle() {
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     while (fence && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) await pause();
     gl.deleteSync(fence);
   }
-  async function link() {
-    while (parallel && !gl.isContextLost() && !programs.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) await pause();
-    for (const { finish } of programs) finish();
+  /** @param {Program[]} [wanted] All that are left, if none are named. @param {() => Promise<void>} [rest] */
+  async function link(wanted, rest) {
+    const batch = programs.filter(({ use }) => !wanted || wanted.includes(use));
+    while (parallel && !gl.isContextLost() && !batch.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))) await pause();
+    for (const { finish } of batch) {
+      if (!parallel && rest) {
+        await pause();
+        await rest();
+      }
+      finish();
+    }
+    programs = programs.filter(one => !batch.includes(one));
   }
-  return { gl, link, idle, program, texture, target, stage, into, draw, drop };
+  return { gl, link, taste, idle, program, texture, target, stage, into, draw, drop };
 }

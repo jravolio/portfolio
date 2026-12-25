@@ -34,11 +34,11 @@ function ballMesh(cells) {
 
 /** @param {NonNullable<ReturnType<typeof openMetal>>} metal */
 function makeMouth(metal) {
-  const { gl, program, texture, target, draw } = metal;
+  const { gl, program, texture, target, into, draw } = metal;
   const solid = Object.fromEntries([
     ["teeth", "enamel", "tooth"], ["flesh", "latex", "flesh"], ["gum", "meat", "gum"], ["blob", "mercury", "blob"], ["spark", "ember", "spark"],
   ].map(([name, fragment, vertex]) => [name, program(mouthShaders[fragment], mouthShaders[vertex])]));
-  const throat = program(mouthShaders.throat, metalShaders.screen);
+  const throat = program(mouthShaders.throat, metalShaders.screen), mould = program(mouthShaders.mould);
   const cast = makeFoundry(metal), record = makeRecord(metal, cast);
 
   const ball = ballMesh(18);
@@ -89,7 +89,7 @@ function makeMouth(metal) {
     }));
   }); record.press(); };
   const skin = gridOf(400, 120), ridge = gridOf(260, 16);
-  const plan = texture();
+  const plan = texture(), hide = target(skin.size[0], skin.size[1] * 4, gl.RGBA32F);
   const line = new Float32Array(128 * 2 * 4), instances = new Float32Array(32 * 24);
 
   /** @type {Tooth[]} Sixteen above, then sixteen below, both from left to right. */
@@ -203,8 +203,13 @@ function makeMouth(metal) {
     return [wide, part * .30 * rest + .012, part * (.25 * rest + open * .98) + .012, .055 + grin * .10 - (1 - part) * .05 - open * .16];
   }
 
-  /** @param {number} time */
-  function pour(time) {
+  /** @param {number} time @param {WebGLTexture} waves */
+  function pour(time, waves) {
+    if (way.veil) {
+      into(hide);
+      mould({ frame: lens.frame, look: [pose.lookX, pose.lookY, lens.far], time, fall: lens.fall, shape: shape(), waves, grid: skin.size, lipSize: [.17, .22, pose.tremble, .3 + pose.open] });
+      draw();
+    }
     const { wide, tall, side, plate, coils, keeper } = plot();
     coils[hero].run = 0;
     record.pour(pourOut(way, plate, { wide, tall, time, lean: .94 * (1 - lens.narrow), teeth: coils, keeper, side }), lens.frame);
@@ -218,10 +223,10 @@ function makeMouth(metal) {
   }
 
   /**
-   * @param {{time: number, pulse: number, waves: WebGLTexture, torch: number[]}} light
+   * @param {{time: number, pulse: number, torch: number[]}} light
    * @param {{page: WebGLTexture, pixels: number[], whole: number}} forged
    */
-  function render({ time, pulse, waves, torch }, { page, pixels, whole }) {
+  function render({ time, pulse, torch }, { page, pixels, whole }) {
     settle();
     const look = [pose.lookX, pose.lookY, lens.far];
     const { veil } = way;
@@ -305,7 +310,7 @@ function makeMouth(metal) {
       blob(2, [x, y - fall * fall * 2.6, .10 - x * x * .5, 0], [.017, 0, 0, 0], [.95, .015, .035], 1, [Math.min(1, age / 1.5) ** 2 * long + .01, Math.min(1, fall * 3), 0, 0]);
     }
 
-    solid.flesh({ ...common, waves, grid: skin.size, lipSize: [.17, .22, pose.tremble, .3 + pose.open], glow });
+    solid.flesh({ ...common, hide: hide.texture, grid: skin.size, glow });
     gl.bindVertexArray(skin.array);
     gl.drawElements(gl.TRIANGLES, skin.count, gl.UNSIGNED_INT, 0);
   }

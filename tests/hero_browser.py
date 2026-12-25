@@ -626,8 +626,11 @@ def check_sounds(browser):
     page.set_default_timeout(3500)
     page.add_init_script("""
       window.clicks = [];
+      window.Audio = class extends Audio {
+        constructor(...args) { super(...args); window.hush = this; }
+      };
       window.AudioContext = class extends AudioContext {
-        constructor() { super(); window.mixer = this; }
+        constructor() { super(); window.mixer = this; window.warm = window.hush?.muted && hush.readyState === 4; }
         createBufferSource() {
           const node = super.createBufferSource();
           const start = node.start.bind(node);
@@ -653,6 +656,7 @@ def check_sounds(browser):
     chat.tap()
     page.wait_for_function("window.mixer?.state === 'running' && clicks.length")
     assert page.evaluate("clicks.length === 1 && clicks[0].peak > 0.02 && clicks[0].peak < 0.6")
+    assert page.evaluate("warm && hush.paused")
     sound.tap()
     assert sound.get_attribute("aria-pressed") == "false"
     chat.tap()
@@ -680,6 +684,20 @@ def check_sounds(browser):
     assert page.evaluate("clicks.length === 6 && clicks.at(-1).duration === .08")
     page.mouse.up()
     assert page.evaluate("clicks.length === 7 && clicks.at(-1).offset === .08")
+    # A silent player that never starts must not keep the sounds waiting.
+    page.reload()
+    page.evaluate("void (HTMLMediaElement.prototype.play = () => new Promise(() => {}))")
+    # Clicks that pile up behind it play once.
+    for _ in range(3):
+        chat.tap()
+    assert page.evaluate("!window.mixer")
+    page.wait_for_function("window.mixer?.state === 'running' && clicks.length === 1")
+    # Browsers that don't stop the page for the speakers have no use for one.
+    page.reload()
+    page.evaluate("delete window.AudioSinkInfo")
+    chat.tap()
+    page.wait_for_function("window.mixer?.state === 'running' && clicks.length === 1")
+    assert not page.evaluate("window.hush")
     page.close()
 
 
@@ -998,15 +1016,30 @@ def check_waiting(browser):
     page.set_default_timeout(15000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # The code waits for late(), and the graphics card is not done before window.compiled.
+    # The code waits for late(), and the graphics card is not done before window.compiled. The glass can come first.
     page.add_init_script("""{
-      const { getExtension, getProgramParameter } = WebGL2RenderingContext.prototype;
+      const { getExtension, getProgramParameter, linkProgram } = WebGL2RenderingContext.prototype, linked = [];
+      WebGL2RenderingContext.prototype.linkProgram = function (program) {
+        linked.push(program);
+        linkProgram.call(this, program);
+      };
       WebGL2RenderingContext.prototype.getExtension = function (name) {
-        return name === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: 0x91B1 } : getExtension.call(this, name);
+        if (name !== "KHR_parallel_shader_compile") return getExtension.call(this, name);
+        return window.blind ? null : { COMPLETION_STATUS_KHR: 0x91B1 };
       };
+      window.asked = new Set();
       WebGL2RenderingContext.prototype.getProgramParameter = function (program, name) {
-        return name === 0x91B1 ? !!window.compiled : getProgramParameter.call(this, program, name);
+        if (name === this.LINK_STATUS) asked.add(program);
+        return name === 0x91B1 ? !!window.compiled || !!window.glassy && linked.indexOf(program) < 2 : getProgramParameter.call(this, program, name);
       };
+      window.built = new Set();
+      for (const name of ["drawArrays", "drawArraysInstanced", "drawElements", "drawElementsInstanced"]) {
+        const draw = WebGL2RenderingContext.prototype[name];
+        WebGL2RenderingContext.prototype[name] = function (...args) {
+          built.add(this.getParameter(this.CURRENT_PROGRAM));
+          draw.apply(this, args);
+        };
+      }
       window.hold = () => { document.head.append = script => {
         window.late = () => { delete document.head.append; document.head.append(script); };
       }; };
@@ -1115,6 +1148,43 @@ def check_waiting(browser):
     page.wait_for_selector("body.broken", state="attached")
     page.go_back()
     page.wait_for_function(home)
+
+    # The first two hits need nothing but the glass. The last one waits for the mouth behind it.
+    page.reload()
+    page.wait_for_selector("body.ready", state="attached")
+    page.evaluate("window.glassy = true")
+    press()
+    shield.wait_for()
+    for line in ["Cracked. Two more hits.", "Badly cracked. One more hit."]:
+        page.mouse.click(290, 200)
+        page.wait_for_function("text => document.querySelector('#damage').value === text", arg=line)
+        assert page.locator("#metal").is_visible()
+    page.mouse.click(290, 200)
+    page.wait_for_timeout(400)
+    assert main.is_visible() and not page.locator("body.broken").count()
+    page.evaluate("window.compiled = true")
+    page.wait_for_selector("body.broken", state="attached")
+    page.wait_for_function("document.querySelectorAll('.grill button')[8].getAttribute('aria-label') === 'Step 9, top, chrome hat'")
+
+    # No other shader is built between the first hit and its crack, because that would hold the crack back.
+    page.go_back()
+    page.wait_for_function("document.querySelector('#damage').value === 'The site is back together.'")
+    # Firefox can't say when a shader is ready, and asking for one waits for it.
+    for blind in (False, True):
+        page.reload()
+        page.wait_for_selector("body.ready", state="attached")
+        shaders, waits = page.evaluate("""async blind => {
+          Object.assign(window, { glassy: true, blind });
+          const until = async test => { while (!test()) await new Promise(done => setTimeout(done)); };
+          document.querySelector("#hammer").click();
+          await until(() => document.querySelector(".shield"));
+          document.querySelector(".shield").dispatchEvent(new PointerEvent("click", { bubbles: true, clientX: 290, clientY: 200 }));
+          window.compiled = true;
+          await until(() => document.querySelector("#damage").value.startsWith("Cracked"));
+          return [built.size, asked.size];
+        }""", blind)
+        assert shaders == 2 and (waits == 2 or not blind)
+        page.wait_for_function("built.size > 15")
     assert not errors, errors
     page.close()
 

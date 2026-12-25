@@ -25,7 +25,17 @@ function setupSounds(recording) {
   let pressedAt = 0;
   // The release starts 80 ms into the recording. A real mouse controls the gap.
   const release = .08;
+  /** @type {Promise<unknown> | undefined} */
+  let warmth;
+  /** Chrome stops the page while a context opens the speakers. A silent player opens them without that. */
+  const warm = () => warmth ??= new Promise(resolve => {
+    const hush = new window.Audio(recording);
+    hush.muted = true;
+    hush.oncanplaythrough = () => hush.play().then(() => hush.pause(), () => {}).then(resolve);
+    window.setTimeout(resolve, 1500);
+  });
   const wake = async () => {
+    if (!audio && "AudioSinkInfo" in window) await warm();
     const context = audio ??= new window.AudioContext({ latencyHint: "interactive" });
     if (context.state !== "running") await context.resume();
     return context;
@@ -40,13 +50,16 @@ function setupSounds(recording) {
       return null;
     }
   };
+  /** @type {Record<string, number>} */
+  const calls = {};
   const play = async (part = "click") => {
     if (muted || document.hidden) return;
+    const call = calls[part] = (calls[part] ?? 0) + 1;
     try {
       const context = await wake();
       sample ??= context.decodeAudioData(Uint8Array.from(window.atob(recording.split(",")[1]), c => c.charCodeAt(0)).buffer);
       const buffer = await sample;
-      if (muted || document.hidden) return;
+      if (muted || document.hidden || call !== calls[part]) return;
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);
